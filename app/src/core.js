@@ -9,6 +9,7 @@ const VERSION = /^\d+(\.\d+){0,3}$/;
 const SHA = /^[a-f0-9]{64}$/i;
 const MAX_MENU_BYTES = 1024 * 1024 * 1024;
 
+const lines = (v, n, max) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, n).map((x) => x.slice(0, max)) : []);
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 function httpsUrl(v, allowHttp = false) {
   try {
@@ -36,7 +37,7 @@ function cleanCatalog(raw, { baseUrl = '', allowHttp = false } = {}) {
     games.push({
       id: g.id, name: text(g.name, 80), menuName: text(g.menuName, 80) || `${text(g.name, 70)} menu`, steamAppId: g.steamAppId,
       art: text(g.art, 30), image, summary: text(g.summary, 400),
-      features: Array.isArray(g.features) ? g.features.filter((f) => typeof f === 'string').slice(0, 30).map((f) => f.slice(0, 120)) : [],
+      features: lines(g.features, 30, 160), howTo: lines(g.howTo, 10, 240),
       offlineOnly: g.offlineOnly === true, menu
     });
   }

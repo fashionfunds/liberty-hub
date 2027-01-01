@@ -80,7 +80,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 <div class="say-more"><div class="wrap"><h2>How it works</h2>
   <div><h3>Install the hub</h3><p>Download it here and run the installer. It opens in a small window you can make full size.</p></div>
   <div><h3>See your games</h3><p>It looks in your Steam library and lists the games you own that we have a menu for.</p></div>
-  <div><h3>Open the menu</h3><p>Get the menu with one button, start your game, and use it. Updates show up in the same place.</p></div>
+  <div><h3>Open the menu</h3><p>Get the menu with one button and follow the short steps for your game. Updates show up in the same place.</p></div>
 </div></div>
 <div class="wrap about">
   <div><h2>Who we are</h2></div>
@@ -92,7 +92,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 
 <section data-view="games"><div class="wrap page">
 <style>
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.tile .st{color:var(--blue);font-weight:600}
+.tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:var(--blue);font-weight:600}
 .find{width:min(100%,380px);height:50px;margin-top:24px;border-radius:25px;border:1px solid var(--line);background:var(--card);color:#fff;font:16px Text,sans-serif;padding:0 20px;outline:0}.find::placeholder{color:#c5ccd2;opacity:1}.find:hover,.find:focus{box-shadow:var(--glow)}
 </style>
 <h1>Our games</h1><p class="dim">Every game we offer a menu for. You need to own the game on Steam.</p>
@@ -125,7 +125,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
   <li><h3>Install Liberty Hub</h3><p>Press Download Hub on this site, then open the file and follow the installer.</p></li>
   <li><h3>Check My Games</h3><p>Your games are listed down the right side of the app. If one is missing, press Rescan.</p></li>
   <li><h3>Get the menu</h3><p>Pick the game and press Get menu. The hub checks the file is exactly the one we published.</p></li>
-  <li><h3>Start the game, then open the menu</h3><p>Wait until you are in the game, go back to the hub, and press Open menu.</p></li>
+  <li><h3>Follow the steps for your game</h3><p>The game's page in the hub shows how to use its menu. Some start the game for you, and others open once you are playing.</p></li>
 </ol>
 <div class="safe"><h2>Before you start</h2><ul><li>Back up your save files. Mods can break a save.</li><li>Use menus offline or in single player. Modding online can get your account banned.</li><li>If your antivirus flags a menu, leave it blocked and tell us.</li><li>A game update can stop a menu working until we update it.</li></ul></div>
 </div></section>
@@ -145,7 +145,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 </div></section>
 </main>
 <style>footer{border-top:1px solid #555c65;padding:28px 0;color:var(--dim);font-size:15px;background:#3a3e44}footer .wrap{display:flex;justify-content:space-between;gap:8px 30px;flex-wrap:wrap}</style>
-<footer><div class="wrap"><p>Made by Miri.</p><p>Liberty Hub is not connected to the Games Developers.</p></div></footer>
+<footer><div class="wrap"><p>Made by Miri. <a href="menus/credits.txt" style="color:inherit">Credits and licenses</a></p><p>Liberty Hub is not connected to the Games Developers.</p></div></footer>
 <script src="art.js"></script>
 <script>
 {
@@ -168,7 +168,7 @@ function tiles() {
     const t = el('article', 'tile'), a = el('div', 'art'), d = el('div', 't');
     fillArt(a, g);
     d.append(el('h3', '', g.name), el('p', 'st', g.menu ? `Menu ${g.menu.version} available` : 'Menu coming soon'), el('p', '', g.summary));
-    if (g.features?.length) d.append(el('p', '', g.features.join(', ')));
+    if (g.features?.length) { const u = el('ul'); u.append(...g.features.map((f) => el('li', '', f))); d.append(u); }
     t.append(a, d); return t;
   }) : [el('p', 'dim', 'No game matches that. You can suggest it in the app.')]));
 }

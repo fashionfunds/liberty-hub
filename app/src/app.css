@@ -28,7 +28,7 @@ aside{grid-area:a;padding:12px 14px;overflow:auto;scrollbar-width:none}.asidehea
 .card{padding:0;border-radius:18px;overflow:hidden;text-align:left;font-weight:400;display:flex;flex-direction:column}.card .art{aspect-ratio:460/215;width:100%}.card.off .art{opacity:.6}
 .card div.t{padding:12px 14px 14px}.card p,.dim{color:var(--dim);font-size:14px}.card p{margin-top:3px}
 .hero{height:200px;border-radius:18px;margin:12px 0 18px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.stack>*+*{margin-top:14px}.stack ul{padding-left:20px;margin-bottom:0}.copy{max-width:62ch}
+.stack>*+*{margin-top:14px}.stack ul,.stack ol{padding-left:22px;margin:8px 0 0}.stack li+li{margin-top:5px}.copy{max-width:62ch}
 .note{border:1px solid #6d9dba;background:#4a5c6a;border-radius:14px;padding:11px 15px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .empty{padding:34px 20px;text-align:center;border:1px dashed #68707a;border-radius:16px;color:var(--dim)}.empty button{margin-top:14px;color:#fff}
 .bar{height:8px;border-radius:4px;background:#555c65;overflow:hidden;width:220px}.bar i{display:block;height:100%;background:var(--blue)}

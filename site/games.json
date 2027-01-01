@@ -3,7 +3,7 @@
     {
       "id": "drug-dealer-simulator-2",
       "name": "Drug Dealer Simulator 2",
-      "menuName": "Drug Dealer Simulator 2 menu",
+      "menuName": "Liberty DDS2",
       "steamAppId": 1708850,
       "art": "coast",
       "image": "",
@@ -15,14 +15,34 @@
     {
       "id": "elden-ring",
       "name": "Elden Ring",
-      "menuName": "Funded Rings",
+      "menuName": "Liberty Ring",
       "steamAppId": 1245620,
       "art": "rings",
       "image": "",
-      "summary": "Funded Rings is our menu for Elden Ring. It is for offline play only.",
-      "features": [],
+      "summary": "Liberty Ring is our menu for Elden Ring. It starts the game offline for you, and it is for offline play only.",
+      "features": [
+        "Player: unlimited HP, FP, stamina and items",
+        "Combat and defense: one-shot enemies, and sliders for damage, stagger and defense",
+        "Runes: change your amount, keep runes on death, rune and item drop rates, free shops",
+        "Attributes: sliders to level up your character",
+        "Movement: no-clip, player speed, Torrent health and speed, saved teleport spots",
+        "World: time of day, full map, every grace, field of view and camera distance"
+      ],
       "offlineOnly": true,
-      "menu": null
+      "menu": {
+        "version": "1.0.0",
+        "url": "https://fashionfunds.github.io/liberty-hub/menus/liberty-ring-1.0.0.exe",
+        "sha256": "654981e49ce0d6871bbf84c6b8bd1e216621f5c862c6ab1a63668c82afd76c7f",
+        "size": 2231296,
+        "notes": "First release. Built for Elden Ring version 1.17.2."
+      },
+      "howTo": [
+        "Close Elden Ring if it is open, and start Steam.",
+        "Press Open menu here. The first time, press Set up, then Back up to copy your saves.",
+        "In the menu, press Launch game. Do not start it from Steam, because that turns on online mode.",
+        "Load your character, then press Insert to show or hide the menu. Use borderless or windowed mode.",
+        "Use a separate character, and never take an edited one online. It can get you banned."
+      ]
     }
   ]
 }
