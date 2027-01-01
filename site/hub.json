@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "downloadUrl": "",
-  "downloadSize": "",
+  "downloadUrl": "https://github.com/fashionfunds/liberty-hub/releases/latest/download/Liberty-Hub-Setup.exe",
+  "downloadSize": "108 MB",
   "discordUrl": "",
   "announcement": "",
   "supabaseUrl": "https://dqvorckbovplbmykalls.supabase.co",
