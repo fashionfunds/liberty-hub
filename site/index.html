@@ -95,7 +95,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 
 <section id="games"><div class="wrap page">
 <style>
-.tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:#a9dcfb;font-weight:600}
+.tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.more{margin-top:16px;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--line);background:#3a3e44;color:#fff;font:600 16px Text,sans-serif;cursor:pointer;transition:box-shadow .18s}.more:hover,.more:focus-visible{box-shadow:var(--glow);outline:0}.tile ul:not([hidden]){animation:unfold .35s ease-out}@keyframes unfold{from{opacity:0;transform:translateY(-8px)}}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:#a9dcfb;font-weight:600}
 .find{width:min(100%,380px);height:50px;margin-top:24px;border-radius:25px;border:1px solid var(--line);background:var(--card);color:#fff;font:16px Text,sans-serif;padding:0 20px;outline:0}.find::placeholder{color:#c5ccd2;opacity:1}.find:hover,.find:focus{box-shadow:var(--glow)}
 </style>
 <h2 class="big">Our games</h2><p class="dim">Every game we offer a menu for. You need to own the game on Steam.</p>
@@ -163,6 +163,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 {
 const $ = (s) => document.querySelector(s), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let games = null, hub = {};
+const opened = new Set();   // cards whose feature list is open
 const https = (u) => { try { return new URL(u).protocol === 'https:' ? u : ''; } catch { return ''; } };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
 function tiles() {
@@ -172,8 +173,15 @@ function tiles() {
   box.replaceChildren(...(list.length ? list.map((g) => {
     const t = el('article', 'tile'), a = el('div', 'art'), d = el('div', 't');
     fillArt(a, g);
-    d.append(el('h3', '', g.name), el('p', 'st', g.menu ? `Menu ${g.menu.version} available` : 'Menu coming soon'), el('p', '', g.summary));
-    if (g.features?.length) { const u = el('ul'); u.append(...g.features.map((f) => el('li', '', f))); d.append(u); }
+    d.append(el('h3', '', g.name), el('p', 'st', g.menu ? `Menu ${g.menu.version} available` : 'Menu coming soon'), el('p', '', g.tagline || g.summary));
+    if (g.features?.length) {
+      const b = el('button', 'more'), u = el('ul');
+      u.id = `list-${g.id}`; u.append(...g.features.map((f) => el('li', '', f)));
+      b.type = 'button'; b.setAttribute('aria-controls', u.id);
+      const set = (on) => { u.hidden = !on; b.textContent = on ? 'Hide features' : 'See features'; b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', `${b.textContent}: ${g.name}`); on ? opened.add(g.id) : opened.delete(g.id); };
+      b.addEventListener('click', () => { set(u.hidden); onScroll(); });
+      set(opened.has(g.id)); d.append(b, u);
+    }
     t.append(a, d); return t;
   }) : [el('p', 'dim', 'No game matches that. You can suggest it in the app.')]));
 }
