@@ -11,7 +11,7 @@
 <style>
 @font-face{font-family:Display;src:url(fonts/display.woff2);font-weight:300 900;font-display:swap}
 @font-face{font-family:Text;src:url(fonts/text.woff2);font-weight:300 700;font-display:swap}
-:root{--blue:#8fd3ff;--card:#505660;--line:#6a727c;--dim:#d5dade;--glow:0 0 0 1px #ffffffa6,0 0 20px #ffffff59}
+:root{--blue:#63b9f0;--card:#505660;--line:#6a727c;--dim:#d5dade;--glow:0 0 0 1px #ffffffa6,0 0 20px #ffffff59}
 *{box-sizing:border-box;min-width:0}html{scroll-padding-top:80px}
 body{margin:0;background:#3a3e44;color:#fff;color-scheme:dark;font:17px/1.6 Text,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
 h1,h2,h3{font-family:Display,system-ui,sans-serif;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(38px,5.4vw,64px);font-weight:800;letter-spacing:-.02em}h2{font-size:clamp(27px,3.4vw,38px);font-weight:800}h3{font-size:20px;font-weight:700}p{margin:0;max-width:62ch}
@@ -20,13 +20,17 @@ h1,h2,h3{font-family:Display,system-ui,sans-serif;line-height:1.08;margin:0;text
 .btn.main{background:var(--blue);border-color:var(--blue);color:#17222b}
 .btn,.tile,nav a,summary,.nudge{transition:box-shadow .18s}.btn:hover,.btn:focus-visible,.tile:hover,nav a:hover,nav a:focus-visible,summary:hover,summary:focus-visible{box-shadow:var(--glow);outline:0}
 [data-view]{display:none}[data-view].on{display:block}main{flex:1;position:relative}.page{padding:56px 0 96px}.page>p{margin-top:14px}
+.glow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-2}.glow i{position:absolute;border-radius:50%;will-change:transform;background:radial-gradient(closest-side,#ffffff3d,#ffffff1f 40%,#fff0)}
+.glow i:first-child{width:900px;height:900px;left:-250px;top:-250px;animation:drift 34s ease-in-out infinite alternate}.glow i:last-child{width:680px;height:680px;right:-200px;bottom:-200px;animation:drift2 27s ease-in-out infinite alternate}
+@keyframes drift{0%{transform:none}35%{transform:translate(48vw,12vh)}70%{transform:translate(22vw,55vh)}100%{transform:translate(62vw,38vh)}}@keyframes drift2{0%{transform:none}40%{transform:translate(-45vw,-18vh)}75%{transform:translate(-18vw,-58vh)}100%{transform:translate(-62vw,-40vh)}}
 .mark{position:fixed;right:2vw;bottom:0;height:min(62vh,560px);opacity:.08;pointer-events:none;z-index:-1}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="glow" aria-hidden="true"><i></i><i></i></div>
 <style>
-.top{position:sticky;top:0;z-index:5;background:#3a3e44eb;border-bottom:1px solid #555c65}.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;min-height:68px;flex-wrap:wrap}
+.top{position:sticky;top:0;z-index:5;background:#3a3e44fa;border-bottom:1px solid #555c65}.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;min-height:68px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font:800 20px Display,sans-serif}.logo img{margin:-4px -2px}
 nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-width:none}nav a{flex:none;color:#fff;text-decoration:none;padding:9px 15px;border-radius:20px;font-weight:600;font-size:16px}nav a[aria-current]{background:#4d6778;color:#fff}
 @media(max-width:700px){nav{width:100%;padding-bottom:10px}nav a{padding:8px 12px;font-size:15px}.top .wrap{padding-top:12px}}
@@ -92,7 +96,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 
 <section data-view="games"><div class="wrap page">
 <style>
-.tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:var(--blue);font-weight:600}
+.tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:#a9dcfb;font-weight:600}
 .find{width:min(100%,380px);height:50px;margin-top:24px;border-radius:25px;border:1px solid var(--line);background:var(--card);color:#fff;font:16px Text,sans-serif;padding:0 20px;outline:0}.find::placeholder{color:#c5ccd2;opacity:1}.find:hover,.find:focus{box-shadow:var(--glow)}
 </style>
 <h1>Our games</h1><p class="dim">Every game we offer a menu for. You need to own the game on Steam.</p>
@@ -127,7 +131,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
   <li><h3>Get the menu</h3><p>Pick the game and press Get menu. The hub checks the file is exactly the one we published.</p></li>
   <li><h3>Follow the steps for your game</h3><p>The game's page in the hub shows how to use its menu. Some start the game for you, and others open once you are playing.</p></li>
 </ol>
-<div class="safe"><h2>Before you start</h2><ul><li>Back up your save files. Mods can break a save.</li><li>Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned.</li><li>If your antivirus flags a menu, leave it blocked and tell us.</li><li>A game update can stop a menu working until we update it.</li></ul></div>
+<div class="safe"><h2>Before you start</h2><ul><li>Back up your save files. Mods can break a save.</li><li>Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned depending on game.</li><li>If your antivirus flags a menu, leave it blocked and tell us.</li><li>A game update can stop a menu working until we update it.</li></ul></div>
 </div></section>
 
 <section data-view="support"><div class="wrap page">
@@ -144,8 +148,8 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 </div></div>
 </div></section>
 </main>
-<style>footer{border-top:1px solid #555c65;padding:28px 0;color:var(--dim);font-size:15px;background:#3a3e44}footer .wrap{display:flex;justify-content:space-between;gap:8px 30px;flex-wrap:wrap}</style>
-<footer><div class="wrap"><p>Made by Miri. <a href="menus/credits.txt" style="color:inherit">Credits and licenses</a></p><p>Liberty Hub is not connected to the Games Developers.</p></div></footer>
+<style>footer{border-top:1px solid #555c65;padding:28px 0;color:var(--dim);font-size:15px}footer .wrap{display:flex;justify-content:space-between;gap:8px 30px;flex-wrap:wrap}</style>
+<footer><div class="wrap"><p>Made by Liberty <a href="menus/credits.txt" style="color:inherit;margin-left:14px">Credits and licenses</a></p><p>Liberty Hub is not connected to the Games Developers.</p></div></footer>
 <script src="art.js"></script>
 <script>
 {
