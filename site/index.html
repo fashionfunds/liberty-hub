@@ -12,23 +12,28 @@
 @font-face{font-family:Display;src:url(fonts/display.woff2);font-weight:300 900;font-display:swap}
 @font-face{font-family:Text;src:url(fonts/text.woff2);font-weight:300 700;font-display:swap}
 :root{--blue:#63b9f0;--card:#505660;--line:#6a727c;--dim:#d5dade;--glow:0 0 0 1px #ffffffa6,0 0 20px #ffffff59}
-*{box-sizing:border-box;min-width:0}html{scroll-padding-top:80px}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
 body{margin:0;background:#3a3e44;color:#fff;color-scheme:dark;font:17px/1.6 Text,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
 h1,h2,h3{font-family:Display,system-ui,sans-serif;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(38px,5.4vw,64px);font-weight:800;letter-spacing:-.02em}h2{font-size:clamp(27px,3.4vw,38px);font-weight:800}h3{font-size:20px;font-weight:700}p{margin:0;max-width:62ch}
 .wrap{width:min(1180px,100% - 40px);margin-inline:auto}.dim{color:var(--dim)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;border-radius:26px;border:1px solid var(--line);background:var(--card);color:#fff;font:700 17px Text,sans-serif;text-decoration:none;cursor:pointer}
 .btn.main{background:var(--blue);border-color:var(--blue);color:#17222b}
 .btn,.tile,nav a,summary,.nudge{transition:box-shadow .18s}.btn:hover,.btn:focus-visible,.tile:hover,nav a:hover,nav a:focus-visible,summary:hover,summary:focus-visible{box-shadow:var(--glow);outline:0}
-[data-view]{display:none}[data-view].on{display:block}main{flex:1;position:relative}.page{padding:56px 0 96px}.page>p{margin-top:14px}
+main{flex:1;position:relative}section{scroll-margin-top:68px}.page{padding:88px 0 64px}h2.big{font-size:clamp(34px,4.6vw,56px);letter-spacing:-.02em}.page>p{margin-top:14px}
 .glow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-2}.glow i{position:absolute;border-radius:50%;will-change:transform;background:radial-gradient(closest-side,#ffffff3d,#ffffff1f 40%,#fff0)}
 .glow i:first-child{width:900px;height:900px;left:-250px;top:-250px;animation:drift 34s ease-in-out infinite alternate}.glow i:last-child{width:680px;height:680px;right:-200px;bottom:-200px;animation:drift2 27s ease-in-out infinite alternate}
 @keyframes drift{0%{transform:none}35%{transform:translate(48vw,12vh)}70%{transform:translate(22vw,55vh)}100%{transform:translate(62vw,38vh)}}@keyframes drift2{0%{transform:none}40%{transform:translate(-45vw,-18vh)}75%{transform:translate(-18vw,-58vh)}100%{transform:translate(-62vw,-40vh)}}
-.mark{position:fixed;right:2vw;bottom:0;height:min(62vh,560px);opacity:.08;pointer-events:none;z-index:-1}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.ember{position:fixed;left:0;top:0;width:0;height:0;z-index:-1;pointer-events:none;will-change:transform}.ember i{position:absolute;width:620px;height:620px;left:-310px;top:-310px;border-radius:50%;background:radial-gradient(closest-side,#ff5a36a8,#ff2a1f6b 28%,#ff1f1f26 62%,#ff1f1f00);animation:pulse 3.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(.94);opacity:.85}50%{transform:scale(1.06);opacity:1}}
+@media(max-width:700px){.ember i{width:400px;height:400px;left:-200px;top:-200px}}
+.js .rise{opacity:0;transform:translateY(46px) scale(.985);transition:opacity .7s ease-out,transform .7s cubic-bezier(.2,.8,.3,1)}.js .rise.in{opacity:1;transform:none}
+.mark{transition:opacity .5s;position:fixed;right:2vw;bottom:0;height:min(62vh,560px);opacity:.08;pointer-events:none;z-index:-1}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="glow" aria-hidden="true"><i></i><i></i></div>
+<div class="ember" id="ember" aria-hidden="true"><i></i></div>
 <style>
 .top{position:sticky;top:0;z-index:5;background:#3a3e44fa;border-bottom:1px solid #555c65}.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;min-height:68px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font:800 20px Display,sans-serif}.logo img{margin:-4px -2px}
@@ -42,14 +47,14 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 <main>
 <img class="mark" src="statue.svg" alt="">
 
-<section data-view="home" class="on">
+<section id="home">
 <style>
 .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:30px;align-items:end;min-height:min(780px,calc(100vh - 70px))}
 .hero .say{align-self:center;padding:50px 0}.hero p{font-size:20px;color:#e6eaee;margin:22px 0 32px;max-width:46ch}.acts{display:flex;gap:12px;flex-wrap:wrap}
 .lady{align-self:end;height:min(660px,calc(100vh - 110px));display:flex;justify-content:center;overflow:visible}.lady{clip-path:inset(-140px -120px 0 -260px)}.lady svg{overflow:visible;display:block;height:100%;max-width:100%}
-.flame{transform-origin:112px 86px;animation:flick 2.6s ease-in-out infinite}.halo{transform-origin:112px 60px;animation:halo 3.4s ease-in-out infinite}
-@keyframes flick{0%,100%{transform:none}30%{transform:scale(.95,1.07) skewX(1.5deg)}62%{transform:scale(1.04,.95) skewX(-2deg)}}@keyframes halo{0%,100%{transform:scale(1.15);opacity:.85}50%{transform:scale(1.4);opacity:1}}
-.say-more{background:var(--blue);color:#17222b}.say-more .wrap{padding:72px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}.say-more h2{grid-column:1/-1}.say-more p{margin-top:8px;font-size:18px}.say-more h3{font-size:24px}
+.flame{transform-origin:112px 86px;animation:flick 2.6s ease-in-out infinite}.lady .halo{opacity:.5}.halo{transform-origin:112px 60px;}
+@keyframes flick{0%,100%{transform:none}30%{transform:scale(.95,1.07) skewX(1.5deg)}62%{transform:scale(1.04,.95) skewX(-2deg)}}
+.say-more{position:relative;color:#17222b}.say-more::before{content:"";position:absolute;inset:0;background:var(--blue);z-index:-3}.say-more .wrap{padding:72px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}.say-more h2{grid-column:1/-1}.say-more p{margin-top:8px;font-size:18px}.say-more h3{font-size:24px}
 .about{padding:84px 0;display:grid;grid-template-columns:1fr 1fr;gap:40px 64px}.about p+p{margin-top:16px}
 .news{background:#4d6778;padding:12px 0;text-align:center}.news p{margin-inline:auto}
 @media(max-width:800px){.hero,.about,.say-more .wrap{grid-template-columns:minmax(0,1fr)}.hero{gap:0}.hero .say{padding:44px 0 20px}.lady{height:440px}}
@@ -86,30 +91,24 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
   <div><h3>See your games</h3><p>It looks in your Steam library and lists the games you own that we have a menu for.</p></div>
   <div><h3>Open the menu</h3><p>Get the menu with one button and follow the short steps for your game. Updates show up in the same place.</p></div>
 </div></div>
-<div class="wrap about">
-  <div><h2>Who we are</h2></div>
-  <div><p>We make mod menus because we like finding out what a game can do once you change the rules. We build each menu ourselves, then put it in the hub so you don't have to hunt for files.</p><p>We keep adding games. If there is one you want, send it from the Suggestions tab in the app, where everyone can see what has been asked for.</p></div>
-  <div><h2>What we ask of you</h2></div>
-  <div><p>Own the game. The hub only works with games installed through your own Steam library.</p><p>Play fair. Our menus are for playing solo, offline, or with friends who agree to it, not for spoiling someone else's match.</p></div>
-</div>
 </section>
 
-<section data-view="games"><div class="wrap page">
+<section id="games"><div class="wrap page">
 <style>
 .tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:#a9dcfb;font-weight:600}
 .find{width:min(100%,380px);height:50px;margin-top:24px;border-radius:25px;border:1px solid var(--line);background:var(--card);color:#fff;font:16px Text,sans-serif;padding:0 20px;outline:0}.find::placeholder{color:#c5ccd2;opacity:1}.find:hover,.find:focus{box-shadow:var(--glow)}
 </style>
-<h1>Our games</h1><p class="dim">Every game we offer a menu for. You need to own the game on Steam.</p>
+<h2 class="big">Our games</h2><p class="dim">Every game we offer a menu for. You need to own the game on Steam.</p>
 <input class="find" id="find" type="search" placeholder="Search our games" aria-label="Search our games">
 <div class="tiles" id="tiles"></div>
 </div></section>
 
-<section data-view="download"><div class="wrap page">
+<section id="download"><div class="wrap page">
 <style>
 .dl{display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 0 64px}.dl .btn{min-height:72px;padding:0 54px;border-radius:36px;font-size:23px;margin:36px 0 16px}.dl p{margin-inline:auto}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;border-top:1px solid var(--line);padding-top:36px}.facts p{color:var(--dim);margin-top:8px}@media(max-width:760px){.facts{grid-template-columns:minmax(0,1fr)}.dl .btn{width:100%;padding:0 20px}}
 </style>
-<div class="dl"><h1>Get Liberty Hub</h1><p class="dim" style="margin-top:14px">Free for Windows 10 and 11, 64-bit.</p>
+<div class="dl"><h2 class="big">Get Liberty Hub</h2><p class="dim" style="margin-top:14px">Free for Windows 10 and 11, 64-bit.</p>
 <a class="btn main" id="dl" href="#download">Download Hub</a><p class="dim" id="dlinfo" role="status"></p></div>
 <div class="facts">
   <div><h3>What you need</h3><p>A Windows PC, Steam, and at least one of the games on our list.</p></div>
@@ -118,12 +117,12 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 </div>
 </div></section>
 
-<section data-view="guide"><div class="wrap page">
+<section id="guide"><div class="wrap page">
 <style>
 .steps{list-style:none;counter-reset:s;padding:0;margin:40px 0 64px;max-width:760px}.steps li{counter-increment:s;position:relative;padding:0 0 34px 72px}.steps li::before{content:counter(s);position:absolute;left:0;top:-6px;width:46px;height:46px;border-radius:50%;background:var(--blue);color:#17222b;font:800 21px/46px Display,sans-serif;text-align:center}.steps li:not(:last-child)::after{content:"";position:absolute;left:22px;top:48px;bottom:14px;width:2px;background:#6d8ea3}.steps p{color:var(--dim);margin-top:6px}
 .safe{border:1px solid #6d9dba;background:#4a5c6a;border-radius:24px;padding:28px 30px;max-width:760px}.safe ul{margin:14px 0 0;padding-left:20px}.safe li+li{margin-top:8px}
 </style>
-<h1>Setup guide</h1><p class="dim">From download to your first menu.</p>
+<h2 class="big">Setup guide</h2><p class="dim">From download to your first menu.</p>
 <ol class="steps">
   <li><h3>Install your game on Steam</h3><p>The hub only shows menus for games that are installed on your PC.</p></li>
   <li><h3>Install Liberty Hub</h3><p>Press Download Hub on this site, then open the file and follow the installer.</p></li>
@@ -134,11 +133,20 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 <div class="safe"><h2>Before you start</h2><ul><li>Back up your save files. Mods can break a save.</li><li>Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned depending on game.</li><li>If your antivirus flags a menu, leave it blocked and tell us.</li><li>A game update can stop a menu working until we update it.</li></ul></div>
 </div></section>
 
-<section data-view="support"><div class="wrap page">
+<section id="about">
+<div class="wrap about">
+  <div><h2>Who we are</h2></div>
+  <div><p>We make mod menus because we like finding out what a game can do once you change the rules. We build each menu ourselves, then put it in the hub so you don't have to hunt for files.</p><p>We keep adding games. If there is one you want, send it from the Suggestions tab in the app, where everyone can see what has been asked for.</p></div>
+  <div><h2>What we ask of you</h2></div>
+  <div><p>Own the game. The hub only works with games installed through your own Steam library.</p><p>Play fair. Our menus are for playing solo, offline, or with friends who agree to it, not for spoiling someone else's match.</p></div>
+</div>
+</section>
+
+<section id="support"><div class="wrap page">
 <style>
 .help{display:grid;grid-template-columns:1fr 1.2fr;gap:56px;margin-top:10px}.help .btn{margin-top:28px}.help p{margin-top:14px}details{border-bottom:1px solid var(--line)}summary{cursor:pointer;font:700 19px Display,sans-serif;padding:18px 12px;border-radius:14px}details p{padding:0 12px 20px;margin:0;color:var(--dim)}@media(max-width:800px){.help{grid-template-columns:minmax(0,1fr)}}
 </style>
-<div class="help"><div><h1>Get help</h1><p class="dim">Our Discord is the quickest way to reach us. Tell us the game, the menu version and what happened.</p><a class="btn main" id="discord" href="#support">Join our Discord</a><p class="dim" id="dcinfo" role="status"></p></div>
+<div class="help"><div><h2 class="big">Get help</h2><p class="dim">Our Discord is the quickest way to reach us. Tell us the game, the menu version and what happened.</p><a class="btn main" id="discord" href="#support">Join our Discord</a><p class="dim" id="dcinfo" role="status"></p></div>
 <div>
   <details open><summary>My game is not showing up</summary><p>Make sure it is fully installed through Steam, then press Rescan in the app. Copies from other stores are not supported yet.</p></details>
   <details><summary>The menu stopped working</summary><p>The game probably updated. Check the hub for a new menu version. If there isn't one yet, post it in Report an issue.</p></details>
@@ -153,17 +161,10 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 <script src="art.js"></script>
 <script>
 {
-const $ = (s) => document.querySelector(s), views = [...document.querySelectorAll('[data-view]')];
+const $ = (s) => document.querySelector(s), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let games = null, hub = {};
 const https = (u) => { try { return new URL(u).protocol === 'https:' ? u : ''; } catch { return ''; } };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
-function go() {
-  const id = views.some((v) => v.dataset.view === location.hash.slice(1)) ? location.hash.slice(1) : 'home';
-  views.forEach((v) => v.classList.toggle('on', v.dataset.view === id));
-  document.querySelectorAll('nav a').forEach((a) => a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  $('.mark').hidden = id === 'home';
-  scrollTo(0, 0);
-}
 function tiles() {
   const q = $('#find').value.trim().toLowerCase(), box = $('#tiles');
   if (!games) return box.replaceChildren(el('p', 'dim', 'The game list did not load. Refresh the page to try again.'));
@@ -185,9 +186,48 @@ function links() {
 $('#dl').addEventListener('click', (e) => { if (!https(hub.downloadUrl)) { e.preventDefault(); $('#dlinfo').textContent = 'The download opens when Liberty Hub launches.'; } });
 $('#discord').addEventListener('click', (e) => { if (!https(hub.discordUrl)) { e.preventDefault(); $('#dcinfo').textContent = 'Our Discord link is being added soon.'; } });
 $('#find').addEventListener('input', tiles);
-addEventListener('hashchange', go); go();
+
+// Tabs light up for the section on screen.
+const tabs = [...document.querySelectorAll('nav a')], spots = tabs.map((a) => $(a.hash));
+let here = null, touched = false;
+function spy() {
+  let n = 0;
+  const line = innerHeight * .4, end = scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
+  spots.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) n = i; });
+  if (end) n = spots.length - 1;
+  if (n !== here) { here = n; tabs.forEach((a, i) => i === n ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); const bar = tabs[n].parentNode; bar.scrollTo({ left: tabs[n].offsetLeft - bar.offsetLeft - 60 }); }
+  $('.mark').style.opacity = scrollY > innerHeight * .7 ? '' : 0;
+}
+// The red glow starts on the torch, then follows the scroll with a soft lag. It only runs while it has somewhere to go.
+const ember = $('#ember'), torch = $('#lady .flame');
+let x = null, y, moving = false;
+function aim() {
+  const t = torch.getBoundingClientRect(), p = calm ? 0 : Math.min(1, scrollY / (innerHeight * .75)), e = p * p * (3 - 2 * p);
+  const tx = t.left + t.width / 2, ty = t.top + t.height / 2, far = Math.max(0, scrollY - innerHeight * .75);
+  return [tx + (innerWidth * (.5 + .34 * Math.cos(far / 620)) - tx) * e, ty + (innerHeight * .52 - ty) * e];
+}
+function step() {
+  const [tx, ty] = aim(), k = calm || x === null ? 1 : .09;
+  x = x === null ? tx : x + (tx - x) * k; y = y === undefined ? ty : y + (ty - y) * k;
+  ember.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+  ember.style.opacity = calm ? 1 : 1 - .38 * Math.min(1, scrollY / (innerHeight * .75));
+  moving = Math.abs(tx - x) + Math.abs(ty - y) > .5;
+  if (moving) requestAnimationFrame(step);
+}
+function onScroll() { spy(); if (!moving) { moving = true; requestAnimationFrame(step); } }
+addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); addEventListener('load', onScroll);
+for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => { touched = true; }, { passive: true, once: true });
+// Sections rise into view once.
+if (!calm && 'IntersectionObserver' in window) {
+  const seen = new IntersectionObserver((list) => list.forEach((i) => { if (i.isIntersecting) { i.target.classList.add('in'); seen.unobserve(i.target); } }), { rootMargin: '0px 0px -12% 0px' });
+  document.querySelectorAll('.say-more .wrap,.about,.page>*:not(style)').forEach((e) => { e.classList.add('rise'); seen.observe(e); });
+  document.documentElement.classList.add('js');
+}
+onScroll();
+// The game list loads after the page, so a link like #support is lined up again once it is in.
+const settle = () => { const t = location.hash && document.getElementById(location.hash.slice(1)); if (t && !touched) t.scrollIntoView({ behavior: 'instant' }); onScroll(); };
 const get = (f) => fetch(f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-get('games.json').then((d) => { games = d.games; }).catch(() => {}).then(tiles);
+get('games.json').then((d) => { games = d.games; }).catch(() => {}).then(tiles).then(settle);
 get('hub.json').then((d) => { hub = d; links(); }).catch(() => {});
 }
 </script>
