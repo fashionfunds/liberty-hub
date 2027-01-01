@@ -71,7 +71,7 @@ function gameView(g) {
       if (!g.menu && !g.have) b.push(h('button', { disabled: true }, 'Coming soon'));
       if (!g.offlineOnly) b.push(h('button', { onclick: () => act('play', g.id, `Starting ${g.name} in Steam.`) }, 'Play'));
     }
-    if (g.have) b.push(h('button', { onclick: async () => { if (await ask(`Remove ${g.menuName} from this PC? You can get it again any time.`)) act('remove', g.id, 'Menu removed.'); } }, 'Remove menu'));
+    if (g.have) b.push(h('button', { onclick: async () => { if (await ask(`If you pressed Set up in ${g.menuName}, open it and press Remove there first, so nothing is left in your game folder. Remove the menu from this PC now?`)) act('remove', g.id, 'Menu removed.'); } }, 'Remove menu'));
   }
   return [h('button', { class: 'small', onclick: () => show('games') }, 'Back to games'), art(g, 'art hero'), h('div', { class: 'stack copy' },
     h('div', {}, h('h1', {}, g.name), h('p', { class: 'dim' }, g.menuName + (g.have ? `, version ${g.have}` : g.menu ? `, version ${g.menu.version}` : ''))),
@@ -134,7 +134,7 @@ const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup guide'))
   ['Follow the steps for your game', 'Each game\'s page here shows how to use its menu. Some start the game for you, and others open once you are playing.'],
   ['Keep it updated', 'After a game update, a menu can stop working until we update it. An Update button shows here when a new version is out.']
 ].map(([t, p]) => h('li', {}, h('h3', {}, t), h('p', { class: 'dim' }, p)))),
-h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, ['Back up your save files. Mods can break a save.', 'Use menus offline or in single player. Modding online can get your account banned.', 'If your antivirus flags a menu, leave it blocked and tell us in Report an issue.'].map((t) => h('li', {}, t))), h('p', { class: 'dim' }, `Liberty Hub version ${S.version || ''}. We are not connected to the makers of these games.`))];
+h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, ['Back up your save files. Mods can break a save.', 'Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned.', 'If your antivirus flags a menu, leave it blocked and tell us in Report an issue.'].map((t) => h('li', {}, t))), h('p', { class: 'dim' }, `Liberty Hub version ${S.version || ''}. We are not connected to the makers of these games.`))];
 
 function draw(keep) {
   const top = main.scrollTop, g = open && S.games.find((x) => x.id === open);

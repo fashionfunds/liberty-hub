@@ -7,10 +7,34 @@
       "steamAppId": 1708850,
       "art": "coast",
       "image": "",
-      "summary": "Our first mod menu, and the one that started the hub.",
-      "features": [],
+      "summary": "Liberty DDS2 is our menu for Drug Dealer Simulator 2. It works solo and in co-op with friends.",
+      "features": [
+        "Player: run, swim and walk speed, jump height, stamina, god mode, one-hit enemies, no carry weight",
+        "Money: bank and cash amounts, dealer cash",
+        "Multipliers: sales, dealers, production, damage, XP",
+        "Protection: no wanted level, never a suspect, no raids, no reputation loss",
+        "Items: spawn items, unlimited uses, durability sliders",
+        "Hideout: substances, all hideouts, no waste, free power",
+        "World: time of day, reveal the map, start a raid, all store offers, restock stores, complete tasks",
+        "Rules: change the game's own multipliers",
+        "Co-op: share perks with your crew and set the player limit when you host"
+      ],
       "offlineOnly": false,
-      "menu": null
+      "menu": {
+        "version": "1.0.0",
+        "url": "https://fashionfunds.github.io/liberty-hub/menus/liberty-dds2-1.0.0.exe",
+        "sha256": "3810da09b0ab95e812176b5058183570c485e86ce70b3cca172a3bfaeaee760c",
+        "size": 23285248,
+        "notes": "First release in the hub."
+      },
+      "howTo": [
+        "Close the game, then press Open menu here.",
+        "The first time, press Set up. It adds a mod loader to the game folder and asks first. Then press Back up to copy your saves.",
+        "Start the game with Launch game in the menu, or Play here, and load a save.",
+        "Press Insert to show or hide the menu. Use borderless or windowed mode.",
+        "In co-op, each player needs their own copy, and some options only work for the host. Changes affect the shared save, so ask your crew first.",
+        "To uninstall, close the game and press Remove in the menu before you remove it here."
+      ]
     },
     {
       "id": "elden-ring",
@@ -41,7 +65,8 @@
         "Press Open menu here. The first time, press Set up, then Back up to copy your saves.",
         "In the menu, press Launch game. Do not start it from Steam, because that turns on online mode.",
         "Load your character, then press Insert to show or hide the menu. Use borderless or windowed mode.",
-        "Use a separate character, and never take an edited one online. It can get you banned."
+        "Use a separate character, and never take an edited one online. It can get you banned.",
+        "To uninstall, close the game and press Remove in the menu before you remove it here."
       ]
     }
   ]
