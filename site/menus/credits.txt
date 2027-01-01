@@ -262,3 +262,11 @@ Liberty Nightreign: credits and licenses
 Memory layouts were worked out with help from szb6668's nightreign-local-trainer, Oberitx's nightreign-dualsense, relics-reforged, nightreign-restager and fromsoftware-rs. No code from them is included.
 Uses Dear ImGui (MIT), and the Inter and Cinzel fonts (SIL Open Font License 1.1). Those licenses are above.
 Not made or endorsed by FromSoftware or Bandai Namco.
+
+
+
+Liberty Hitman: credits and licenses
+
+Where things are in the game was worked out with help from ZHMModSDK by OrfeasZ and contributors. No code from it is included.
+Uses Dear ImGui (MIT) and the Inter font (SIL Open Font License 1.1). Those licenses are above.
+Not made or endorsed by IO Interactive.

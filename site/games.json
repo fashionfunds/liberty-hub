@@ -100,6 +100,37 @@
         "Do not take an edited save online later. Changed murk stays in your save and can get you banned.",
         "To uninstall, close the game and press Remove in the menu before you remove it here."
       ]
+    },
+    {
+      "id": "hitman-3",
+      "name": "Hitman 3 (World of Assassination)",
+      "menuName": "Liberty Hitman",
+      "steamAppId": 1659040,
+      "art": "",
+      "image": "https://cdn.cloudflare.steamstatic.com/steam/apps/1659040/header.jpg",
+      "summary": "Liberty Hitman is our menu for Hitman 3, now called Hitman World of Assassination. It works in missions and in Freelancer.",
+      "features": [
+        "Player: unlimited health, invisible to enemies, invisible to cameras, game speed",
+        "Weapons: unlimited ammo, no reload, no recoil, super accuracy, rapid fire",
+        "Enemies: one-hit kills, jam enemy weapons",
+        "Freelancer: change your Merces by following the steps in the menu"
+      ],
+      "offlineOnly": false,
+      "menu": {
+        "version": "1.0.0",
+        "url": "https://fashionfunds.github.io/liberty-hub/menus/liberty-hitman-1.0.0.exe",
+        "sha256": "2ff422dc31e732b2c25803aea1227ff5070232188e7ce8ad522b1d3fb89ae36e",
+        "size": 1871872,
+        "notes": "First release. Built for game version 3.300.1."
+      },
+      "howTo": [
+        "Start the game with Play here, then press Open menu.",
+        "Start a mission or go to the Freelancer safehouse. The menu connects by itself.",
+        "Press Insert to show or hide the menu. Use borderless or windowed mode.",
+        "Scores from missions played with the menu can end up on the leaderboards, so keep it closed when you play for a score.",
+        "Your Freelancer progress is kept online by the game's makers. Changed Merces cannot be undone and could put your account at risk.",
+        "Close the menu when you are done, and everything it switched on goes back to normal."
+      ]
     }
   ]
 }
