@@ -1,9 +1,9 @@
 {
   "name": "liberty-hub",
   "productName": "Liberty Hub",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Mod menus for games you already own",
-  "author": "Miri",
+  "author": "Liberty",
   "private": true,
   "main": "src/main.js",
   "scripts": {

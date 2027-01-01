@@ -134,7 +134,7 @@ const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup guide'))
   ['Follow the steps for your game', 'Each game\'s page here shows how to use its menu. Some start the game for you, and others open once you are playing.'],
   ['Keep it updated', 'After a game update, a menu can stop working until we update it. An Update button shows here when a new version is out.']
 ].map(([t, p]) => h('li', {}, h('h3', {}, t), h('p', { class: 'dim' }, p)))),
-h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, ['Back up your save files. Mods can break a save.', 'Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned.', 'If your antivirus flags a menu, leave it blocked and tell us in Report an issue.'].map((t) => h('li', {}, t))), h('p', { class: 'dim' }, `Liberty Hub version ${S.version || ''}. We are not connected to the makers of these games.`))];
+h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, ['Back up your save files. Mods can break a save.', 'Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned depending on game.', 'If your antivirus flags a menu, leave it blocked and tell us in Report an issue.'].map((t) => h('li', {}, t))), h('p', { class: 'dim' }, `Liberty Hub version ${S.version || ''}. We are not connected to the makers of these games.`))];
 
 function draw(keep) {
   const top = main.scrollTop, g = open && S.games.find((x) => x.id === open);
@@ -150,4 +150,7 @@ q.addEventListener('input', () => { view = 'games'; open = ''; draw(); });
 hub.onProgress((id, p) => { const g = S.games.find((x) => x.id === id); if (!g) return; g.progress = p; if (open === id) { const b = $('.bar i'); if (b) { b.style.width = p + '%'; $('#pct').textContent = p + '%'; } } });
 setInterval(() => { if (KIND[view] && !document.hidden) poll(view); }, 5000);
 setInterval(() => { if (!document.hidden) sync(true); }, 600000);
+// The glow rests while another window, such as a game, is in front.
+addEventListener('blur', () => document.body.classList.add('away'));
+addEventListener('focus', () => document.body.classList.remove('away'));
 draw(); sync(true);
