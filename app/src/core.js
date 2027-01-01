@@ -1,0 +1,178 @@
+// Everything here is plain Node with no Electron, so it can be tested on its own.
+const fs = require('node:fs');
+const fsp = fs.promises;
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const ID = /^[a-z0-9][a-z0-9-]{0,49}$/;
+const VERSION = /^\d+(\.\d+){0,3}$/;
+const SHA = /^[a-f0-9]{64}$/i;
+const MAX_MENU_BYTES = 1024 * 1024 * 1024;
+
+const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+function httpsUrl(v, allowHttp = false) {
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' || (allowHttp && u.protocol === 'http:') ? u.href : '';
+  } catch { return ''; }
+}
+
+// A broken entry is skipped, so one typo in games.json never takes the whole app down.
+function cleanCatalog(raw, { baseUrl = '', allowHttp = false } = {}) {
+  if (!raw || !Array.isArray(raw.games)) throw new Error('The game list is not in the right format.');
+  const seen = new Set();
+  const games = [];
+  for (const g of raw.games) {
+    if (!g || !ID.test(g.id) || seen.has(g.id) || !text(g.name, 80) || !Number.isInteger(g.steamAppId) || g.steamAppId <= 0) continue;
+    seen.add(g.id);
+    const m = g.menu;
+    const url = m && httpsUrl(m.url, allowHttp);
+    const menu = m && url && VERSION.test(m.version) && SHA.test(m.sha256)
+      ? { version: m.version, url, sha256: m.sha256.toLowerCase(), size: Number(m.size) || 0, notes: text(m.notes, 600) } : null;
+    let image = '';
+    if (g.image && typeof g.image === 'string') {
+      try { image = httpsUrl(baseUrl ? new URL(g.image, baseUrl).href : g.image, allowHttp); } catch {}
+    }
+    games.push({
+      id: g.id, name: text(g.name, 80), menuName: text(g.menuName, 80) || `${text(g.name, 70)} menu`, steamAppId: g.steamAppId,
+      art: text(g.art, 30), image, summary: text(g.summary, 400),
+      features: Array.isArray(g.features) ? g.features.filter((f) => typeof f === 'string').slice(0, 30).map((f) => f.slice(0, 120)) : [],
+      offlineOnly: g.offlineOnly === true, menu
+    });
+  }
+  return games;
+}
+
+function cleanHub(raw, { allowHttp = false } = {}) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  return {
+    version: VERSION.test(r.version) ? r.version : '0', discordUrl: httpsUrl(r.discordUrl),
+    announcement: text(r.announcement, 240),
+    supabaseUrl: httpsUrl(r.supabaseUrl, allowHttp).replace(/\/+$/, ''), supabaseKey: text(r.supabaseKey, 600)
+  };
+}
+
+function compareVersions(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return Math.sign(d);
+  }
+  return 0;
+}
+
+// Steam keeps its settings in a simple "key" "value" text format.
+const vdfValues = (src, key) => [...src.matchAll(new RegExp(`"${key}"\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'gi'))].map((m) => m[1].replace(/\\(.)/g, '$1'));
+
+async function findInstalled(steamPath, appIds) {
+  const found = new Set();
+  if (!steamPath) return found;
+  const libs = new Set([path.resolve(steamPath)]);
+  try {
+    const src = await fsp.readFile(path.join(steamPath, 'steamapps', 'libraryfolders.vdf'), 'utf8');
+    vdfValues(src, 'path').forEach((p) => libs.add(path.resolve(p)));
+  } catch {}
+  await Promise.all([...libs].flatMap((lib) => appIds.map(async (id) => {
+    try {
+      const src = await fsp.readFile(path.join(lib, 'steamapps', `appmanifest_${id}.acf`), 'utf8');
+      const flags = Number(vdfValues(src, 'StateFlags')[0]);
+      const dir = vdfValues(src, 'installdir')[0];
+      if ((flags & 4) && dir && fs.existsSync(path.join(lib, 'steamapps', 'common', dir))) found.add(id);
+    } catch {}
+  })));
+  return found;
+}
+
+const menuDir = (root, game) => path.join(root, game.id);
+const menuFile = (root, id, version) => path.join(root, id, version, `${id}-menu.exe`);
+
+async function installedVersion(root, id) {
+  try {
+    const { version } = JSON.parse(await fsp.readFile(path.join(root, id, 'installed.json'), 'utf8'));
+    if (VERSION.test(version) && fs.existsSync(menuFile(root, id, version))) return version;
+  } catch {}
+  return '';
+}
+
+async function hashFile(file) {
+  const h = crypto.createHash('sha256');
+  for await (const c of fs.createReadStream(file)) h.update(c);
+  return h.digest('hex');
+}
+
+async function installMenu(root, game, fetchFn, onProgress = () => {}, signal) {
+  const { menu } = game;
+  if (!menu) throw new Error('This menu has not been released yet.');
+  const dest = menuFile(root, game.id, menu.version);
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  const part = dest + '.part';
+  try {
+    const res = await fetchFn(menu.url, { signal });
+    if (!res.ok || !res.body) throw new Error(`The download did not start (error ${res.status}). Try again in a few minutes.`);
+    const total = Number(res.headers.get('content-length')) || menu.size;
+    const hash = crypto.createHash('sha256');
+    const out = await fsp.open(part, 'w');
+    let got = 0, last = 0;
+    try {
+      for await (const chunk of res.body) {
+        got += chunk.length;
+        if (got > MAX_MENU_BYTES) throw new Error('The download is larger than expected, so it was stopped.');
+        hash.update(chunk);
+        await out.writeFile(chunk);
+        const pct = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
+        if (pct !== last) onProgress(last = pct);
+      }
+    } finally { await out.close(); }
+    if (hash.digest('hex') !== menu.sha256) throw new Error('The downloaded file does not match the one we published, so it was deleted. Try again, and tell us on Discord if it keeps happening.');
+    await fsp.rm(dest, { force: true });
+    await fsp.rename(part, dest);
+    await fsp.writeFile(path.join(menuDir(root, game), 'installed.json'), JSON.stringify({ version: menu.version, sha256: menu.sha256 }));
+  } catch (e) {
+    await fsp.rm(part, { force: true }).catch(() => {});
+    throw e;
+  }
+  // Clear out older versions. One that is still open just stays until next time.
+  for (const d of await fsp.readdir(menuDir(root, game), { withFileTypes: true }))
+    if (d.isDirectory() && d.name !== menu.version) await fsp.rm(path.join(menuDir(root, game), d.name), { recursive: true, force: true }).catch(() => {});
+  onProgress(100);
+  return dest;
+}
+
+// The file is checked again each time, so a swapped or damaged one is never opened.
+async function verifiedMenu(root, id) {
+  const version = await installedVersion(root, id);
+  if (!version) throw new Error('This menu is not on your PC yet. Get it first.');
+  const info = JSON.parse(await fsp.readFile(path.join(root, id, 'installed.json'), 'utf8'));
+  const file = menuFile(root, id, version);
+  if (await hashFile(file) !== info.sha256) throw new Error('This menu file has changed since it was downloaded. Remove it and get it again.');
+  return file;
+}
+
+async function removeMenu(root, id) {
+  if (!ID.test(id)) throw new Error('Unknown game.');
+  await fsp.rm(path.join(root, id), { recursive: true, force: true });
+}
+
+const authHeaders = (key) => ({ apikey: key, ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) });
+async function listEntries(hub, kind, fetchFn) {
+  if (!['suggestion', 'issue'].includes(kind)) throw new Error('Unknown list.');
+  if (!hub.supabaseUrl || !hub.supabaseKey) return { connected: false, entries: [] };
+  const r = await fetchFn(`${hub.supabaseUrl}/rest/v1/entries?kind=eq.${kind}&select=id,title,body,game,name,status,created_at&order=created_at.desc&limit=100`, { headers: authHeaders(hub.supabaseKey), signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error('The list could not be loaded. It will try again by itself.');
+  return { connected: true, entries: await r.json() };
+}
+async function postEntry(hub, e, fetchFn) {
+  if (!hub.supabaseUrl || !hub.supabaseKey) throw new Error('Posting is not switched on yet.');
+  const title = text(e?.title, 100).trim();
+  if (title.length < 3) throw new Error('Write a title of at least 3 characters.');
+  const r = await fetchFn(`${hub.supabaseUrl}/rest/v1/rpc/post_entry`, {
+    method: 'POST', headers: { ...authHeaders(hub.supabaseKey), 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ p_kind: e.kind, p_title: title, p_body: text(e.body, 1000), p_game: text(e.game, 80), p_name: text(e.name, 30) })
+  });
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    throw new Error(t.includes('rate_limited') ? 'You have posted a lot in the last hour. Try again a bit later.' : 'That did not send. Check your connection and try again.');
+  }
+}
+
+module.exports = { cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };

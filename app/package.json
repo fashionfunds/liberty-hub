@@ -1,0 +1,44 @@
+{
+  "name": "liberty-hub",
+  "productName": "Liberty Hub",
+  "version": "1.0.0",
+  "description": "Mod menus for games you already own",
+  "author": "Miri",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node prepare.js && electron .",
+    "test": "node --test test.js",
+    "build": "node prepare.js && electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.libertyhub.app",
+    "productName": "Liberty Hub",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "maximum",
+    "publish": null,
+    "win": {
+      "icon": "icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Liberty-Hub-Setup.exe"
+    }
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}

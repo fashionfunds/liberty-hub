@@ -1,0 +1,152 @@
+const $ = (s) => document.querySelector(s);
+// Text always goes in as text, never as HTML, so nobody's post can run code.
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === false || v == null) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter((k) => k != null && k !== false));
+  return e;
+}
+let S = { games: [] }, view = 'games', open = '', filter = 'pc', loaded = false, toastT, seq = 0;
+const main = $('#main'), q = $('#q');
+
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 5000); }
+function ask(t) {
+  const d = $('#ask'); d.querySelector('p').textContent = t; d.returnValue = 'no'; d.showModal();
+  return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'yes'), { once: true }));
+}
+$('#ask').addEventListener('click', (e) => { if (e.target.value) $('#ask').close(e.target.value); });
+const art = (g, c = 'art') => fillArt(h('div', { class: c }), g, c.includes('hero'));
+const status = (g) => g.progress != null ? 'Downloading' : g.update ? 'Update ready' : g.have ? 'Ready to open' : !g.menu ? 'Coming soon' : g.onPc ? 'Menu available' : 'Not on this PC';
+
+async function act(name, id, done) {
+  const r = await hub[name](id);
+  if (r.error) toast(r.error); else if (done) toast(done);
+  await sync();
+}
+async function sync(full) {
+  const n = ++seq;
+  const r = await hub[full ? 'refresh' : 'state']();
+  if (n !== seq) return;
+  if (r.error) return toast(r.error);
+  S = r.v; loaded = true;
+  drawMine();
+  if (view === 'games') draw(true);
+}
+function show(v, id = '') { view = v; open = id; if (v !== 'games') q.value = ''; draw(); main.scrollTop = 0; }
+
+function drawMine() {
+  const mine = S.games.filter((g) => g.onPc);
+  $('#mine').replaceChildren(...(mine.length ? mine.map((g) => h('button', { class: 'mine', onclick: () => show('games', g.id) }, art(g), h('span', {}, g.name, h('small', {}, status(g)))))
+    : [h('p', { class: 'dim' }, S.steam ? 'Games we offer that are installed on this PC show up here.' : 'Steam was not found on this PC. Install it, then press Rescan.')]));
+}
+function notices() {
+  return [
+    S.appUpdate && h('div', { class: 'note' }, `Liberty Hub ${S.appUpdate} is out.`, h('button', { class: 'small', onclick: () => act('link', 'download') }, 'Get the update')),
+    S.announcement && h('div', { class: 'note' }, S.announcement),
+    S.offline && h('div', { class: 'note' }, 'You are offline, so this is the last saved game list.')
+  ];
+}
+function gamesView() {
+  const term = q.value.trim().toLowerCase();
+  const list = S.games.filter((g) => term ? `${g.name} ${g.menuName}`.toLowerCase().includes(term) : filter === 'all' || g.onPc);
+  const tab = (v, t) => h('button', { 'aria-pressed': String(filter === v), onclick: () => { filter = v; draw(); } }, t);
+  const body = list.length ? h('div', { class: 'grid' }, list.map((g) => h('button', { class: 'card' + (g.onPc ? '' : ' off'), onclick: () => show('games', g.id) }, art(g), h('div', { class: 't' }, h('h3', {}, g.name), h('p', {}, status(g))))))
+    : !loaded ? h('div', { class: 'empty' }, 'Looking for your games')
+    : term ? h('div', { class: 'empty' }, h('p', {}, `We don't have a game matching "${q.value.trim()}" yet.`), h('button', { onclick: () => show('suggestion') }, 'Suggest it'))
+    : h('div', { class: 'empty' }, h('p', {}, 'None of our games are installed on this PC.'), h('button', { onclick: () => { filter = 'all'; draw(); } }, 'See all games'));
+  return [...notices(), h('div', { class: 'head' }, h('h1', {}, term ? 'Search results' : 'Games'), !term && h('div', { class: 'tabs' }, tab('pc', 'On this PC'), tab('all', 'All games'))), body];
+}
+function gameView(g) {
+  const b = [];
+  if (g.progress != null) b.push(h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Download', 'aria-valuenow': g.progress }, h('i', { style: `width:${g.progress}%` })), h('span', { id: 'pct' }, `${g.progress}%`));
+  else {
+    const get = async () => { g.progress = 0; draw(true); await act('get', g.id, `${g.menuName} is ready to open.`); };
+    if (!g.onPc) b.push(h('button', { onclick: () => act('store', g.id) }, 'View on Steam'));
+    else {
+      if (g.have) b.push(h('button', { class: g.update ? '' : 'main', onclick: async () => { if (!g.offlineOnly || await ask(`${g.menuName} is for offline play only. Using it online can get your account banned. Is your game offline?`)) act('open', g.id, 'Opening the menu.'); } }, 'Open menu'));
+      if (g.menu && (!g.have || g.update)) b.push(h('button', { class: 'main', onclick: get }, g.have ? `Update to ${g.menu.version}` : 'Get menu'));
+      if (!g.menu && !g.have) b.push(h('button', { disabled: true }, 'Coming soon'));
+      if (!g.offlineOnly) b.push(h('button', { onclick: () => act('play', g.id, `Starting ${g.name} in Steam.`) }, 'Play'));
+    }
+    if (g.have) b.push(h('button', { onclick: async () => { if (await ask(`Remove ${g.menuName} from this PC? You can get it again any time.`)) act('remove', g.id, 'Menu removed.'); } }, 'Remove menu'));
+  }
+  return [h('button', { class: 'small', onclick: () => show('games') }, 'Back to games'), art(g, 'art hero'), h('div', { class: 'stack copy' },
+    h('div', {}, h('h1', {}, g.name), h('p', { class: 'dim' }, g.menuName + (g.have ? `, version ${g.have}` : g.menu ? `, version ${g.menu.version}` : ''))),
+    h('div', { class: 'row' }, b), g.summary && h('p', {}, g.summary),
+    !g.onPc && h('p', { class: 'dim' }, 'You need this game installed through Steam to use its menu.'),
+    g.offlineOnly && h('p', { class: 'note' }, 'Offline play only. Never go online with this menu open.'),
+    g.features.length > 0 && h('div', {}, h('h2', {}, 'What it does'), h('ul', {}, g.features.map((f) => h('li', {}, f)))),
+    g.menu?.notes && h('div', {}, h('h2', {}, `New in ${g.menu.version}`), h('p', {}, g.menu.notes)))];
+}
+
+const KIND = {
+  suggestion: { title: 'Suggestions', intro: 'Ask for a game or a feature. Everyone can see this list.', label: 'Your suggestion', more: 'Details (optional)', send: 'Send suggestion', done: 'Suggestion sent.', none: 'No suggestions yet. Yours can be the first.' },
+  issue: { title: 'Report an issue', intro: 'Tell us what went wrong. Everyone can see this list, so check if it is already here.', label: 'What went wrong', more: 'What were you doing when it happened?', send: 'Send report', done: 'Report sent.', none: 'No issues reported.' }
+};
+const drafts = { suggestion: {}, issue: {} }, lists = {};
+function ago(t) {
+  const s = Math.max(0, (Date.now() - new Date(t)) / 1000), f = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  return s < 60 ? 'just now' : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : s < 86400 ? f.format(-Math.floor(s / 3600), 'hour') : f.format(-Math.floor(s / 86400), 'day');
+}
+function drawList(kind) {
+  const box = $('#list'), L = lists[kind], k = KIND[kind];
+  if (!box) return;
+  if (!L) return box.replaceChildren(h('div', { class: 'empty' }, 'Loading'));
+  const send = $('#send'); if (send) send.disabled = !L.connected;
+  const rows = L.entries.map((e) => h('article', { class: 'entry' }, h('h3', {}, e.title), e.status !== 'new' && h('span', { class: 'tag' }, e.status), e.body && h('p', {}, e.body),
+    h('p', { class: 'dim' }, [e.name || 'Anonymous', e.game, ago(e.created_at)].filter(Boolean).join(', '))));
+  box.replaceChildren(...(L.error && !L.entries.length ? [h('div', { class: 'empty' }, L.error)] : !L.connected ? [h('div', { class: 'empty' }, 'This list is not switched on yet. Posting opens when the hub launches.')] : rows.length ? rows : [h('div', { class: 'empty' }, k.none)]));
+}
+async function poll(kind) {
+  const r = await hub.entries(kind), old = lists[kind];
+  if (r.error && old?.connected) return;
+  lists[kind] = r.error ? { connected: true, entries: [], error: r.error } : r.v;
+  if (view === kind && JSON.stringify(old) !== JSON.stringify(lists[kind])) drawList(kind);
+}
+function communityView(kind) {
+  const k = KIND[kind], d = drafts[kind], keep = (n) => (e) => { d[n] = e.target.value; };
+  const field = (tag, n, p) => { const e = h(tag, { class: 'field', name: n, oninput: keep(n), ...p }); e.value = d[n] || ''; return e; };
+  const sel = h('select', { class: 'field', onchange: keep('game') }, h('option', { value: '' }, kind === 'issue' ? 'The hub itself' : 'Not about a listed game'), S.games.map((g) => h('option', { value: g.name }, g.name)));
+  sel.value = d.game || '';
+  const form = h('form', { onsubmit: async (e) => {
+    e.preventDefault(); const b = $('#send'); b.disabled = true;
+    const r = await hub.post({ kind, ...d });
+    b.disabled = false;
+    if (r.error) return toast(r.error);
+    drafts[kind] = { name: d.name }; toast(k.done);
+    if (view === kind) draw();
+    poll(kind);
+  } },
+  h('label', { class: 'wide' }, k.label, field('input', 'title', { maxlength: 100, minlength: 3, required: true })),
+  h('label', { class: 'wide' }, k.more, field('textarea', 'body', { maxlength: 1000, rows: 3 })),
+  h('label', {}, 'Game', sel), h('label', {}, 'Name (optional)', field('input', 'name', { maxlength: 30 })),
+  h('div', { class: 'wide row' }, h('button', { class: 'main', id: 'send' }, k.send)));
+  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, k.title), h('p', { class: 'dim' }, k.intro))), form, h('div', { id: 'list' })];
+}
+const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup guide')), h('ol', { class: 'steps copy' }, [
+  ['Install the game', 'Liberty Hub works with games you own on Steam. Install the game there first.'],
+  ['Let the hub find it', 'Your game appears under My Games on the right. If it does not, press Rescan.'],
+  ['Get the menu', 'Open the game here and press Get menu. We check every download against the file we published.'],
+  ['Start the game, then open the menu', 'Wait until you are in the game, then come back and press Open menu.'],
+  ['Keep it updated', 'After a game update, a menu can stop working until we update it. An Update button shows here when a new version is out.']
+].map(([t, p]) => h('li', {}, h('h3', {}, t), h('p', { class: 'dim' }, p)))),
+h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, ['Back up your save files. Mods can break a save.', 'Use menus offline or in single player. Modding online can get your account banned.', 'If your antivirus flags a menu, leave it blocked and tell us in Report an issue.'].map((t) => h('li', {}, t))), h('p', { class: 'dim' }, `Liberty Hub version ${S.version || ''}. We are not connected to the makers of these games.`))];
+
+function draw(keep) {
+  const top = main.scrollTop, g = open && S.games.find((x) => x.id === open);
+  document.querySelectorAll('nav [data-v]').forEach((b) => b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  main.replaceChildren(...(view === 'games' ? (g ? gameView(g) : gamesView()) : view === 'guide' ? guideView() : communityView(view)).filter(Boolean));
+  if (keep) main.scrollTop = top;
+  if (KIND[view]) { drawList(view); poll(view); }
+}
+document.querySelectorAll('nav [data-v]').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+$('#discord').addEventListener('click', () => act('link', 'discord'));
+$('#rescan').addEventListener('click', async (e) => { const b = e.target; b.disabled = true; await sync(true); b.disabled = false; toast('Game list is up to date.'); });
+q.addEventListener('input', () => { view = 'games'; open = ''; draw(); });
+hub.onProgress((id, p) => { const g = S.games.find((x) => x.id === id); if (!g) return; g.progress = p; if (open === id) { const b = $('.bar i'); if (b) { b.style.width = p + '%'; $('#pct').textContent = p + '%'; } } });
+setInterval(() => { if (KIND[view] && !document.hidden) poll(view); }, 5000);
+setInterval(() => { if (!document.hidden) sync(true); }, 600000);
+draw(); sync(true);

@@ -1,0 +1,28 @@
+{
+  "games": [
+    {
+      "id": "drug-dealer-simulator-2",
+      "name": "Drug Dealer Simulator 2",
+      "menuName": "Drug Dealer Simulator 2 menu",
+      "steamAppId": 1708850,
+      "art": "coast",
+      "image": "",
+      "summary": "Our first mod menu, and the one that started the hub.",
+      "features": [],
+      "offlineOnly": false,
+      "menu": null
+    },
+    {
+      "id": "elden-ring",
+      "name": "Elden Ring",
+      "menuName": "Funded Rings",
+      "steamAppId": 1245620,
+      "art": "rings",
+      "image": "",
+      "summary": "Funded Rings is our menu for Elden Ring. It is for offline play only.",
+      "features": [],
+      "offlineOnly": true,
+      "menu": null
+    }
+  ]
+}

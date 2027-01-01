@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Liberty Hub</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:">
+<link rel="stylesheet" href="app.css"></head>
+<body>
+<header>
+  <div class="brand"><img src="shared/logo.svg" alt="">Liberty Hub</div>
+  <label class="search"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 13.5L18 18M15 8.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z"/></svg><input id="q" type="search" placeholder="Search our games" aria-label="Search our games"></label>
+</header>
+<nav aria-label="Main">
+  <button data-v="games">Games</button>
+  <button data-v="suggestion">Suggestions</button>
+  <button data-v="issue">Report an issue</button>
+  <button data-v="guide">Setup guide</button>
+  <button id="discord">Discord support</button>
+  <p class="made">Made by Miri.</p>
+</nav>
+<main id="main" tabindex="-1"></main>
+<aside aria-label="My Games"><div class="asidehead"><h2>My Games</h2><button id="rescan" class="small">Rescan</button></div><div id="mine"></div></aside>
+<div id="toast" role="status"></div>
+<dialog id="ask"><p></p><div class="row"><button value="no">Cancel</button><button value="yes" class="main">Continue</button></div></dialog>
+<script src="shared/art.js"></script><script src="ui.js"></script>
+</body></html>

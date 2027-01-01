@@ -1,0 +1,4 @@
+node_modules/
+dist/
+app/src/shared/
+__pycache__/

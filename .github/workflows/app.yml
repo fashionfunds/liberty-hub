@@ -1,0 +1,24 @@
+name: Build the app
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: app, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: app, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Release it if this version is new
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if gh release view "$V" >/dev/null 2>&1; then echo "$V is already released"; else gh release create "$V" dist/Liberty-Hub-Setup.exe --title "Liberty Hub $V" --notes "Windows installer for Liberty Hub $V."; fi
