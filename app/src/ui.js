@@ -80,7 +80,7 @@ function gameView(g) {
     if (!g.onPc) b.push(h('button', { onclick: () => act('store', g.id) }, 'View on Steam'));
     else {
       if (g.have) b.push(h('button', { class: g.update ? '' : 'main', onclick: async () => { if (!g.offlineOnly || await ask(`${g.menuName} is for offline play only. Using it online can get your account banned. Only continue if you are staying offline.`)) act('open', g.id, 'Opening the menu.'); } }, 'Open menu'));
-      if (g.menu && (!g.have || g.update)) b.push(h('button', { class: 'main', onclick: get }, g.have ? `Update to ${g.menu.version}` : 'Get menu'));
+      if (g.menu && (!g.have || g.update)) b.push(h('button', { class: 'main', onclick: get }, g.have ? `Update to ${g.menu.version}` : 'Activate Menu'));
       if (!g.menu && !g.have) b.push(h('button', { disabled: true }, 'Coming soon'));
       if (!g.offlineOnly) b.push(h('button', { onclick: () => act('play', g.id, `Starting ${g.name} in Steam.`) }, 'Play'));
     }
@@ -318,7 +318,7 @@ function configsBox(g) {
 const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup Guide')), h('ol', { class: 'steps copy' }, [
   ['Install the game', 'Liberty Hub works with games you own on Steam. Install the game there first.'],
   ['Let the hub find it', 'Your game appears under My Games on the right. If it does not, press Rescan.'],
-  ['Get the menu', 'Open the game here and press Get menu. We check every download against the file we published.'],
+  ['Activate the menu', 'Open the game here and press Activate Menu. We check every download against the file we published.'],
   ['Follow the steps for your game', 'Each game\'s page here shows how to use its menu. Some start the game for you, and others open once you are playing.'],
   ['Keep it updated', 'After a game update, a menu can stop working until we update it. An Update button shows here when a new version is out.']
 ].map(([t, p]) => h('li', {}, h('h3', {}, t), h('p', { class: 'dim' }, p)))),
