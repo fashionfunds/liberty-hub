@@ -110,7 +110,12 @@ handle('link', async (which) => {
   await shell.openExternal(url);
 });
 handle('entries', (kind) => core.listEntries(hub, kind, fetchFn));
-handle('post', (entry) => core.postEntry(hub, entry, fetchFn));
+handle('post', async (e) => {
+  const title = String(e?.title || '').trim().slice(0, 100), t = e?.signed === true && title.length > 2 ? await token() : '';
+  if (!t) return core.postEntry(hub, e, fetchFn);
+  try { await core.rpc(hub, 'post_entry_signed', { p_kind: String(e.kind), p_title: title, p_body: String(e.body || '').slice(0, 1000), p_game: String(e.game || '').slice(0, 80) }, fetchFn, t); }
+  catch (err) { if (err.status !== 404) throw err; await core.postEntry(hub, { ...e, name: (await core.getAccount(hub, t, fetchFn)).name }, fetchFn); }
+});
 
 // Announcements. The sign-in is kept on this PC, encrypted by Windows, and never reaches the window's code.
 let login = null, poster = null, renewing = null;
@@ -134,9 +139,9 @@ async function whoami() {
   const t = await token();
   poster = null;
   if (!t) return { account: null, poster: null };
-  const [account, p] = await Promise.all([core.getAccount(hub, t, fetchFn), core.rpc(hub, 'my_poster', {}, fetchFn, t).catch((e) => { if (e.status === 404) return null; throw e; })]);
+  const [account, p, style] = await Promise.all([core.getAccount(hub, t, fetchFn), core.rpc(hub, 'my_poster', {}, fetchFn, t).catch((e) => { if (e.status === 404) return null; throw e; }), core.rpc(hub, 'my_style', {}, fetchFn, t).catch(() => '')]);
   poster = p;
-  return { account, poster: p };
+  return { account, poster: p, style: typeof style === 'string' ? style : '' };
 }
 async function asPoster(name, body) {
   const t = await token();
@@ -197,6 +202,25 @@ async function asUser(fn) {
 }
 handle('setName', (name) => asUser((t) => core.setName(hub, t, name, fetchFn)));
 handle('deleteAccount', () => asUser(async (t) => { await core.rpc(hub, 'delete_account', {}, fetchFn, t); await keepLogin(null); poster = null; }));
+// Open Chat and name colors. The database checks every one of these again.
+handle('chatRead', (rev) => asUser(async (t) => {
+  try { const r = await core.rpc(hub, 'chat_read', { p_rev: Number(rev) || 0 }, fetchFn, t); return { connected: true, role: r.role, rev: r.rev, messages: r.messages }; }
+  catch (e) { if (e.status === 404) return { connected: false }; throw e; }
+}));
+handle('chatTop', () => asUser((t) => core.rpc(hub, 'chat_top', {}, fetchFn, t)));
+const chatOn = (fn) => asUser(async (t) => { try { return await fn(t); } catch (e) { if (e.status === 404) throw new Error('This is not switched on yet.'); throw e; } });
+handle('chatSend', (body) => chatOn((t) => core.rpc(hub, 'chat_send', { p_body: String(body || '').slice(0, 500) }, fetchFn, t)));
+handle('chatRemove', (id) => chatOn((t) => core.rpc(hub, 'chat_remove', { p_id: Number(id) }, fetchFn, t)));
+handle('chatMod', (name, on) => chatOn((t) => core.rpc(hub, 'chat_mod', { p_name: String(name || ''), p_on: on === true }, fetchFn, t)));
+handle('chatBlock', (name, on, wipe) => chatOn((t) => core.rpc(hub, 'chat_block', { p_name: String(name || ''), p_on: on === true, p_wipe: wipe === true }, fetchFn, t)));
+handle('chatPeople', () => chatOn((t) => core.rpc(hub, 'chat_people', {}, fetchFn, t)));
+handle('saveStyle', (style) => chatOn((t) => core.rpc(hub, 'save_style', { p_style: String(style || '') || null }, fetchFn, t)));
+// The strip behind the minimize and close buttons follows the theme.
+handle('titleBar', (color, symbolColor) => {
+  if (![color, symbolColor].every((c) => /^#[0-9a-f]{6}$/.test(c))) return;
+  win.setBackgroundColor(color);
+  if (process.platform === 'win32') win.setTitleBarOverlay({ color, symbolColor, height: 56 });
+});
 handle('favorites', () => asUser(async (t) => (await core.callApi(hub, '/rest/v1/favorites?select=games', fetchFn, { token: t }))?.[0]?.games || []));
 handle('saveFavorites', (ids) => asUser((t) => core.rpc(hub, 'save_favorites', { p_games: (Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string').slice(0, 200) }, fetchFn, t)));
 

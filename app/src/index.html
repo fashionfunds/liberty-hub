@@ -1,29 +1,33 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Liberty Hub</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:">
-<link rel="stylesheet" href="app.css"></head>
+<link rel="stylesheet" href="app.css"><script src="theme.js"></script><script src="look.js"></script></head>
 <body>
 <div class="glow" aria-hidden="true"><i></i><i></i></div>
-<img class="mark" src="shared/statue.svg" alt="">
+<div class="mark" aria-hidden="true"></div>
 <header>
-  <div class="brand"><img src="shared/logo.svg" alt="">Liberty Hub</div>
+  <div class="brand"><span class="logo" aria-hidden="true"></span>Liberty Hub</div>
   <label class="search"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 13.5L18 18M15 8.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z"/></svg><input id="q" type="search" placeholder="Search our games" aria-label="Search our games"></label>
 </header>
 <nav aria-label="Main">
   <button data-v="news">Announcements<i id="dot" hidden></i></button>
+  <button data-v="chat">Open Chat<i id="chatdot" hidden></i></button>
   <button data-v="games">Games</button>
   <button data-v="suggestion">Suggestions</button>
   <button data-v="issue">Report an issue</button>
+  <button data-v="custom">Customize</button>
   <button data-v="guide">Setup guide</button>
   <button id="discord">Discord support</button>
-  <div class="bottom"><button id="acct" data-v="account" hidden>Sign in</button><p class="made">Made by Liberty</p></div>
+  <div class="bottom"><button id="acct" data-v="account" hidden>Sign in</button><p class="made"><span>Made by Liberty</span></p></div>
 </nav>
 <main id="main" tabindex="-1"></main>
 <aside aria-label="My Games"><div class="asidehead"><h2>My Games</h2><button id="rescan" class="small">Rescan</button></div><div id="mine"></div></aside>
 <div id="toast" role="status"></div>
 <dialog id="ask"><p></p><div class="row"><button value="no">Cancel</button><button value="yes" class="main">Continue</button></div></dialog>
+<dialog id="pick"><h2></h2><p class="dim"></p><div class="ways"></div></dialog>
+<dialog id="people"></dialog>
 <dialog id="login"><form method="dialog"><h2>Team sign in</h2><p class="dim">Only for people who post announcements. You don't need an account to use the hub.</p><label>Email<input class="field" id="email" type="email" autocomplete="username"></label><label>Password<input class="field" id="password" type="password" autocomplete="current-password"></label><p id="loginmsg" role="alert"></p><div class="row"><button type="button" id="nologin">Cancel</button><button type="submit" class="main" id="dologin">Sign in</button></div></form></dialog>
-<dialog id="welcome"><form method="dialog"><img src="shared/logo.svg" alt="" width="84" height="84"><h2 id="wtitle">Welcome to Liberty Hub</h2><p class="dim" id="wtext"></p><label>Display name<input class="field" id="wname" maxlength="20" autocomplete="username" spellcheck="false"></label><label>Password<input class="field" id="wpass" type="password" maxlength="72"></label><label class="check"><input type="checkbox" id="wshow">Show password</label><p class="dim" id="wnote">There is no email on your account, so write your password down. You can't reset it yourself.</p><p id="wmsg" role="alert"></p><button type="submit" class="main" id="wgo"></button><button type="button" id="wswap"></button><button type="button" id="wskip" hidden>Continue without an account for now</button><button type="button" class="small" id="wprivacy">What we keep</button></form></dialog>
+<dialog id="welcome"><form method="dialog"><span class="logo" aria-hidden="true" style="margin:-8px auto -4px"></span><h2 id="wtitle">Welcome to Liberty Hub</h2><p class="dim" id="wtext"></p><label>Display name<input class="field" id="wname" maxlength="20" autocomplete="username" spellcheck="false"></label><label>Password<input class="field" id="wpass" type="password" maxlength="72"></label><label class="check"><input type="checkbox" id="wshow">Show password</label><p class="dim" id="wnote">There is no email on your account, so write your password down. You can't reset it yourself.</p><p id="wmsg" role="alert"></p><button type="submit" class="main" id="wgo"></button><button type="button" id="wswap"></button><button type="button" id="wskip" hidden>Continue without an account for now</button><button type="button" class="small" id="wprivacy">What we keep</button></form></dialog>
 <dialog id="named"><form method="dialog"><h2>Choose your display name</h2><p class="dim">This is the name you see in the hub. Your email stays private.</p><label>Display name<input class="field" id="dname" maxlength="24" autocomplete="off" spellcheck="false"></label><p id="namemsg" role="alert"></p><div class="row"><button type="button" id="noname">Sign out</button><button type="submit" class="main" id="doname">Save name</button></div></form></dialog>
-<script src="shared/art.js"></script><script src="ui.js"></script>
+<script src="shared/art.js"></script><script src="shared/statue.js"></script><script src="ui.js"></script><script src="chat.js"></script><script src="custom.js"></script>
 </body></html>

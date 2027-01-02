@@ -155,9 +155,18 @@ async function removeMenu(root, id) {
 }
 
 const authHeaders = (key) => ({ apikey: key, ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) });
+// The lists with name colors. Until chat.sql has been run, null is returned and the older lists are used.
+let noFeed = 0;
+async function feed(hub, kind, fetchFn) {
+  if (Date.now() < noFeed) return null;
+  try { const v = await callApi(hub, '/rest/v1/rpc/feed', fetchFn, { body: { p_kind: kind } }); return Array.isArray(v) ? v : []; }
+  catch (e) { if (e.status === 404) { noFeed = Date.now() + 60000; return null; } throw e; }
+}
 async function listEntries(hub, kind, fetchFn) {
   if (!['suggestion', 'issue'].includes(kind)) throw new Error('Unknown list.');
   if (!hub.supabaseUrl || !hub.supabaseKey) return { connected: false, entries: [] };
+  const f = await feed(hub, kind, fetchFn);
+  if (f) return { connected: true, entries: f };
   const r = await fetchFn(`${hub.supabaseUrl}/rest/v1/entries?kind=eq.${kind}&select=id,title,body,game,name,status,created_at&order=created_at.desc&limit=100`, { headers: authHeaders(hub.supabaseKey), signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error('The list could not be loaded. It will try again by itself.');
   return { connected: true, entries: await r.json() };
@@ -187,13 +196,16 @@ async function callApi(hub, route, fetchFn, { body, token, method } = {}) {
   try { data = raw ? JSON.parse(raw) : null; } catch {}
   if (r.ok) return data;
   const err = new Error(raw.includes('rate_limited') || r.status === 429 ? 'That was a lot at once. Try again a bit later.'
-    : raw.includes('not_allowed') ? 'This account is not allowed to do that.' : raw.includes('too_many') ? 'You can keep 10 configs for each game. Delete one first.' : raw.includes('"gone"') ? 'That announcement was deleted.' : 'That did not work. Check your connection and try again.');
+    : raw.includes('chat_blocked') ? 'You were removed from the chat.' : raw.includes('chat_empty') ? 'Write something first.' : raw.includes('chat_long') ? 'That message is too long. Use 500 characters or fewer.'
+    : raw.includes('no_person') ? 'There is no account with that name.' : raw.includes('is_owner') ? 'That is the owner.' : raw.includes('not_allowed') ? 'This account is not allowed to do that.' : raw.includes('too_many') ? 'You can keep 10 configs for each game. Delete one first.' : raw.includes('"gone"') ? 'That announcement was deleted.' : 'That did not work. Check your connection and try again.');
   err.status = r.status;
   err.code = text(data?.error_code || data?.code, 60);
   throw err;
 }
 async function listAnnouncements(hub, fetchFn) {
   if (!ready(hub)) return { connected: false, items: [] };
+  const f = await feed(hub, 'news', fetchFn);
+  if (f) return { connected: true, items: f };
   try { return { connected: true, items: await callApi(hub, '/rest/v1/announcements?select=id,title,body,author,hearts,created_at&order=id.desc&limit=50', fetchFn) }; }
   catch (e) { if (e.status === 404) return { connected: false, items: [] }; throw e; }
 }

@@ -9,6 +9,7 @@ function h(tag, props = {}, ...kids) {
   e.append(...kids.flat().filter((k) => k != null && k !== false));
   return e;
 }
+Look.start();
 let layout = 'grid'; try { if (localStorage.getItem('layout') === 'list') layout = 'list'; } catch {}
 let S = { games: [] }, view = 'news', open = '', filter = 'pc', loaded = false, toastT, seq = 0;
 const main = $('#main'), q = $('#q');
@@ -107,7 +108,7 @@ function drawList(kind) {
   if (!L) return box.replaceChildren(h('div', { class: 'empty' }, 'Loading'));
   const send = $('#send'); if (send) send.disabled = !L.connected;
   const rows = L.entries.map((e) => h('article', { class: 'entry' }, h('h3', {}, e.title), e.status !== 'new' && h('span', { class: 'tag' }, e.status), e.body && h('p', {}, e.body),
-    h('p', { class: 'dim' }, [e.name || 'Anonymous', e.game, ago(e.created_at)].filter(Boolean).join(', '))));
+    h('p', { class: 'dim' }, e.style ? nameTag(e.name, e.style) : e.name || 'Anonymous', ['', e.game, ago(e.created_at)].filter((x, i) => !i || x).join(', '))));
   box.replaceChildren(...(L.error && !L.entries.length ? [h('div', { class: 'empty' }, L.error)] : !L.connected ? [h('div', { class: 'empty' }, 'This list is not switched on yet. Posting opens when the hub launches.')] : rows.length ? rows : [h('div', { class: 'empty' }, k.none)]));
 }
 async function poll(kind) {
@@ -119,20 +120,21 @@ async function poll(kind) {
 function communityView(kind) {
   const k = KIND[kind], d = drafts[kind], keep = (n) => (e) => { d[n] = e.target.value; };
   const field = (tag, n, p) => { const e = h(tag, { class: 'field', name: n, oninput: keep(n), ...p }); e.value = d[n] || ''; return e; };
+  const named = !!account?.name, hide = h('input', { type: 'checkbox', onchange: () => { d.hide = hide.checked; } }); hide.checked = !!d.hide;
   const sel = h('select', { class: 'field', onchange: keep('game') }, h('option', { value: '' }, kind === 'issue' ? 'The hub itself' : 'Not about a listed game'), S.games.map((g) => h('option', { value: g.name }, g.name)));
   sel.value = d.game || '';
   const form = h('form', { onsubmit: async (e) => {
     e.preventDefault(); const b = $('#send'); b.disabled = true;
-    const r = await hub.post({ kind, ...d });
+    const r = await hub.post({ kind, ...d, ...(named ? { name: '', signed: !d.hide } : {}) });
     b.disabled = false;
     if (r.error) return toast(r.error);
-    drafts[kind] = { name: d.name }; toast(k.done);
+    drafts[kind] = { name: d.name, hide: d.hide }; toast(k.done);
     if (view === kind) draw();
     poll(kind);
   } },
   h('label', { class: 'wide' }, k.label, field('input', 'title', { maxlength: 100, minlength: 3, required: true })),
   h('label', { class: 'wide' }, k.more, field('textarea', 'body', { maxlength: 1000, rows: 3 })),
-  h('label', {}, 'Game', sel), h('label', {}, 'Name (optional)', field('input', 'name', { maxlength: 30 })),
+  h('label', {}, 'Game', sel), named ? h('div', { class: 'postas' }, h('span', {}, 'Posting as ', nameTag(account.name, myStyle)), h('label', { class: 'tick' }, hide, 'Post without my name')) : h('label', {}, 'Name (optional)', field('input', 'name', { maxlength: 30 })),
   h('div', { class: 'wide row' }, h('button', { class: 'main', id: 'send' }, k.send)));
   return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, k.title), h('p', { class: 'dim' }, k.intro))), form, h('div', { id: 'list' })];
 }
@@ -168,7 +170,7 @@ function drawNews() {
   const mine = (n) => me && (me.owner || n.author === me.name);
   box.replaceChildren(...(news.error && !news.items.length ? [h('div', { class: 'empty' }, news.error)] : !news.connected ? [h('div', { class: 'empty' }, 'Announcements are not switched on yet.')]
     : news.items.length ? news.items.map((n) => h('article', { class: 'note2' }, h('div', { class: 'top' }, megaphone(), h('h2', {}, n.title)), n.body ? h('p', { class: 'text' }, n.body) : h('p', { class: 'text' }),
-      h('div', { class: 'foot' }, h('span', { class: 'dim' }, `${n.author}, ${ago(n.created_at)}`), mine(n) && h('button', { class: 'small', onclick: async () => { if (!await ask(`Delete "${n.title}" for everyone? This can't be undone.`)) return; const r = await hub.unannounce(n.id); toast(r.error || 'Announcement deleted.'); pollNews(); } }, 'Delete'), heartButton(n))))
+      h('div', { class: 'foot' }, h('span', { class: 'dim' }, n.style ? nameTag(n.author, n.style) : n.author, `, ${ago(n.created_at)}`), mine(n) && h('button', { class: 'small', onclick: async () => { if (!await ask(`Delete "${n.title}" for everyone? This can't be undone.`)) return; const r = await hub.unannounce(n.id); toast(r.error || 'Announcement deleted.'); pollNews(); } }, 'Delete'), heartButton(n))))
     : [h('div', { class: 'empty' }, 'No announcements yet.')]));
 }
 async function pollNews() {
@@ -204,18 +206,19 @@ $('#login form').addEventListener('submit', async (e) => {
 });
 
 // Accounts: optional. They keep configs and favorites when someone changes PC.
-let account = null, favTimer = 0;
+let account = null, favTimer = 0, myStyle = '';
 const configs = {};
 function drawAccount() {
-  const b = $('#acct'); b.hidden = !account && !S.sync; b.textContent = account ? account.name || 'Choose a name' : 'Sign in';
+  const b = $('#acct'); b.hidden = !account && !S.sync; b.replaceChildren(account ? (account.name ? nameTag(account.name, myStyle) : 'Choose a name') : 'Sign in');
 }
 async function signedIn(v, fresh) {
-  account = v?.account || null; me = v?.poster || null;
+  account = v?.account || null; me = v?.poster || null; myStyle = v?.style || ''; nameDraft = null; resetChat();
   for (const k of Object.keys(configs)) delete configs[k];
   drawAccount();
   if (!account && S.accounts && !skipped) welcome(!!store('had-account'));
   if (view !== 'suggestion' && view !== 'issue') draw(true);
   if (!account) return;
+  checkChat();
   if (!account.name) askName(true);
   if (!S.sync) return;   // syncing starts when accounts launch
   // A new sign-in joins both lists. After that the account's list wins, unless this PC has changes that were not sent yet.
@@ -285,9 +288,9 @@ function accountView() {
       if (r.v.account.name) toast(`Signed in as ${r.v.account.name}.`); signedIn(r.v, true);
     } }, 'Sign in with Discord'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep')),
     h('p', { class: 'dim' }, 'Discord opens in your browser. We never see your Discord password.'))];
-  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, account.name || 'Your account'), h('p', { class: 'dim' }, S.sync ? 'Your favorites and saved configs follow this account. Save a config from any game\'s page.' : 'You are signed in.'))),
-    h('div', { class: 'row' }, !S.accounts && h('button', { onclick: () => askName(!account.name) }, 'Change display name'), h('button', { onclick: async () => { await hub.signOut(); signedIn(null); toast('Signed out.'); } }, 'Sign out'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep'),
-      S.sync && h('button', { onclick: async () => { if (!await ask('Delete your Liberty Hub account? Your saved configs and synced favorites are erased and can\'t be brought back.')) return; const r = await hub.deleteAccount(); if (r.error) return toast(r.error); signedIn(null); toast('Your account was deleted.'); } }, 'Delete account'))];
+  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, account.name ? nameTag(account.name, myStyle) : 'Your account'), h('p', { class: 'dim' }, S.sync ? 'Your favorites and saved configs follow this account. Save a config from any game\'s page.' : 'You are signed in.'))),
+    h('div', { class: 'row' }, !S.accounts && h('button', { onclick: () => askName(!account.name) }, 'Change display name'), h('button', { onclick: () => { part = 'name'; show('custom'); } }, 'Change name color'), h('button', { onclick: async () => { await hub.signOut(); signedIn(null); toast('Signed out.'); } }, 'Sign out'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep'),
+      S.sync && h('button', { onclick: async () => { if (!await ask('Delete your Liberty Hub account? Your saved configs, synced favorites and chat messages are erased and can\'t be brought back.')) return; const r = await hub.deleteAccount(); if (r.error) return toast(r.error); signedIn(null); toast('Your account was deleted.'); } }, 'Delete account'))];
 }
 function configsBox(g) {
   if (!g.settingsFolder || !S.sync) return null;
@@ -320,8 +323,10 @@ h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, [
 function draw(keep) {
   const top = main.scrollTop, g = open && S.games.find((x) => x.id === open);
   document.querySelectorAll('nav [data-v]').forEach((b) => b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  main.replaceChildren(...(view === 'games' ? (g ? gameView(g) : gamesView()) : view === 'guide' ? guideView() : view === 'news' ? newsView() : view === 'account' ? accountView() : communityView(view)).filter(Boolean));
+  main.replaceChildren(...(view === 'games' ? (g ? gameView(g) : gamesView()) : view === 'guide' ? guideView() : view === 'news' ? newsView() : view === 'chat' ? chatView() : view === 'custom' ? customView() : view === 'account' ? accountView() : communityView(view)).filter(Boolean));
+  main.classList.toggle('chatting', view === 'chat');
   if (keep) main.scrollTop = top;
+  if (view === 'chat' && account) { drawLog(true); pollChat(); }
   if (KIND[view]) { drawList(view); poll(view); }
   if (view === 'news') { drawNews(); pollNews(); }
 }

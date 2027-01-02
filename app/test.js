@@ -182,3 +182,58 @@ test('name accounts: the app and the database agree on the sign-in, and the owne
   A.equal(await one("select encrypted_password = extensions.crypt('brand-new-pass', encrypted_password) from auth.users"), true); A.equal(Number(await one('select count(*) from auth.sessions')), 0);
   await db.exec('set role authenticated'); await A.rejects(db.query("select private.reset_password('Night Owl', 'hacked-pass')"), /denied/);
 });
+
+test('open chat: accounts only, real names, removing, moderators, blocking and limits', async () => {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = new PGlite(), read = (f) => fs.readFileSync(path.join(__dirname, '../backend', f), 'utf8');
+  const [own, mod, ann, bad] = [1, 2, 3, 4].map((n) => `00000000-0000-0000-0000-00000000000${n}`);
+  const user = (id, name, shown = name) => `('${id}','${c.loginEmail(name)}','{"display_name":"${shown}"}')`;
+  await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to anon, authenticated;
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, encrypted_password text, updated_at timestamptz); insert into auth.users values ${user(own, 'Liberty')},${user(mod, 'Night Owl')},${user(ann, 'Ann_9')},${user(bad, 'Faker', 'Liberty')};
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;`);
+  for (const f of ['schema.sql', 'announcements.sql', 'accounts.sql', 'chat.sql', 'chat.sql']) await db.exec(read(f));
+  await db.query("select private.add_poster('Liberty','Liberty team',true)");
+  const as = (uid) => db.exec(`reset role; set test.uid = '${uid}'; set role ${uid ? 'authenticated' : 'anon'}`);
+  const one = async (q, p) => Object.values((await db.query(q, p)).rows[0])[0];
+  const send = (t) => one('select chat_send($1)', [t]), log = (rev = 0) => one('select chat_read($1)', [rev]);
+  const rest = () => db.exec("reset role; update private.chat set created_at = created_at - interval '11 seconds'");
+  await as(''); await A.rejects(log(), /denied/); await A.rejects(send('hi'), /denied/); await A.rejects(db.query('select * from private.chat'), /denied/);
+  await as(ann); const a1 = await send('  hi\nall \u202E😀👨‍👩‍👧 <b>x</b> '); const first = await log();
+  A.deepEqual(first.messages.map((m) => [m.name, m.body, m.mine, m.role, m.style]), [['Ann_9', 'hi all 😀👨‍👩‍👧 <b>x</b>', true, '', null]]);
+  for (const t of ['', '   ', '\u200b\u200d', '\n\n']) await A.rejects(send(t), /chat_empty/); await A.rejects(send('x'.repeat(501)), /chat_long/);
+  await as(bad); const b1 = await send('I am Liberty'); const inc = await log(first.rev);
+  A.deepEqual(inc.messages.map((m) => [m.id, m.name]), [[b1, 'faker']]);   // a changed display name does not let anyone pose as the owner
+  A.equal((await log(inc.rev)).messages.length, 0);
+  for (let i = 0; i < 4; i++) await send('spam' + i); await A.rejects(send('spam'), /rate_limited/);
+  await A.rejects(db.query('select chat_remove($1)', [a1]), /not_allowed/); await A.rejects(db.query("select chat_mod('Faker',true)"), /not_allowed/); await A.rejects(db.query('select chat_people()'), /not_allowed/);
+  await as(own); const o1 = await send('Welcome'); await db.query("select chat_mod('night owl', true)"); await A.rejects(db.query("select chat_mod('Nobody1', true)"), /no_person/); await A.rejects(db.query("select chat_block('Liberty', true)"), /is_owner/);
+  A.equal((await log()).role, 'owner');
+  await as(mod); const at = (await log()).rev; await db.query('select chat_remove($1)', [b1]); await A.rejects(db.query('select chat_remove($1)', [o1]), /not_allowed/); await A.rejects(db.query("select chat_block('Ann_9', true)"), /not_allowed/);
+  await as(ann); A.deepEqual((await log(at)).messages, [{ id: b1, removed: true }]);
+  await as(own); await db.query("select chat_block('Faker', true, true)"); A.deepEqual(await one('select chat_people()'), { mods: ['Night Owl'], blocked: ['faker'] });
+  A.deepEqual((await log()).messages.map((m) => m.body), ['hi all 😀👨‍👩‍👧 <b>x</b>', 'Welcome']);
+  await rest(); await as(bad); await A.rejects(send('back'), /chat_blocked/); A.deepEqual(await log(), { role: 'blocked', rev: 0, messages: [] }); A.equal(Number(await one('select chat_top()')), 0);
+  await as(own); await db.query("select chat_block('Faker', false)"); await as(bad); await send('thanks');
+  await as(ann); for (const s of ['red', '#fff', '#ff0000;x', '#ff0000,#00ff00,#0000ff,#ffffff', '#ff0000@33']) await A.rejects(db.query('select save_style($1)', [s]), /not_allowed/);
+  const before = (await log()).rev; await db.query("select save_style('#ff0000,#00ff00@90+glow')"); A.equal(await one('select my_style()'), '#ff0000,#00ff00@90+glow'); await A.rejects(db.query("select save_style('#ff0000')"), /rate_limited/);
+  A.deepEqual((await log(before)).messages.map((m) => [m.id, m.style]), [[a1, '#ff0000,#00ff00@90+glow']]);   // old messages change color for everyone
+  await db.query("select post_entry_signed('suggestion','Add a game','','')"); await as(''); await A.rejects(db.query("select post_entry_signed('suggestion','Add a game','','')"), /denied/); await db.query("select post_entry('suggestion','No name','','','')");
+  const list = await one("select feed('suggestion')"); A.deepEqual(list.map((e) => [e.name, e.style]).sort(), [['', null], ['Ann_9', '#ff0000,#00ff00@90+glow']]); A.ok(!JSON.stringify(list).includes(ann));
+  await as(own); await db.query("select post_announcement('Hello','')"); A.equal((await one("select feed('news')"))[0].author, 'Liberty team'); await A.rejects(db.query("select feed('users')"), /not_allowed/);
+  await as(ann); await db.query('select delete_account()'); await as(own); A.ok(!(await log()).messages.some((m) => m.name === 'Ann_9')); await A.rejects((async () => { await as(ann); await log(); })(), /not_allowed/);
+});
+
+test('themes: saved colors are checked, and text stays readable on every preset and on awkward choices', () => {
+  const T = require('./src/theme');
+  for (const bad of ['red', '#fff', '#12345g', '#ffffff;}', 'url(x)', '#ffffff,#000000@17', null, 5]) A.equal(T.validFill(bad), false);
+  A.ok(T.validStyle('#ffffff,#000000@90+glow')); A.equal(T.nameCss('#fff;background:url(x)', '#000000'), '');
+  const mixes = [...T.PRESETS.map(([n, bg, accent]) => ({ n, bg, accent })), ...['#000000,#ffffff@90', '#ffffff,#000000,#ff0000@45', '#808080', '#ffff00', '#7f7f00,#00ffff@0'].flatMap((bg) => ['#ffffff', '#000000', '#ffff00', '#777777', '#ff0000,#ffffff@90'].map((accent) => ({ n: bg + accent, bg, accent })))];
+  const over = (top, under) => T.mix(under, top.slice(0, 7), top.length > 7 ? parseInt(top.slice(7), 16) / 255 : 1);
+  for (const m of mixes) {
+    const { vars: v } = T.themeVars(m); if (!v.bg) continue;
+    for (const s of v.bg.match(/#[0-9a-f]{6}/g)) { const panel = over(v.panel, s), card = over(v.card, panel); for (const [k, ink] of [['text', v.text], ['dim', v.dim]]) A.ok(T.contrast(ink, card) >= (k === 'text' ? 4.5 : 3.4), `${m.n} ${k} ${T.contrast(ink, card).toFixed(2)}`); }
+    for (const s of v.accent.match(/#[0-9a-f]{6}/g)) A.ok(T.contrast(v.on, s) >= 4.4, `${m.n} button`);
+    A.ok(T.contrast(v.ontab, v.tab) >= 4, `${m.n} tab ${T.contrast(v.ontab, v.tab)}`);
+  }
+  for (const p of [...T.SOLIDS, ...T.GRADIENTS]) { A.ok(T.validFill(p), p); for (const bg of ['#24272b', '#f4f7f9', '#505660']) for (const s of T.stops(p)) A.ok(T.contrast(T.readable(s, bg, 4), bg) >= 4, p + bg); }
+});
