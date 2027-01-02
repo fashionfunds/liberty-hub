@@ -197,6 +197,50 @@
         "Close the menu when you are done, and every switch goes back to normal.",
         "Before you play online, take -eac_launcher out again."
       ]
+    },
+    {
+      "id": "scam-with-your-friends",
+      "name": "Scam With Your Friends",
+      "menuName": "Liberty Scams",
+      "steamAppId": 4954910,
+      "art": "",
+      "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4954910/128effac3212fc1b92b4f6cd8891995df0d4b199/header_2x.jpg",
+      "genres": [
+        "Action",
+        "Casual",
+        "Simulation"
+      ],
+      "tagline": "Works solo and online. Only you need the menu.",
+      "summary": "Liberty Scams is our menu for Scam With Your Friends. It works solo and online, and your friends can join without it. Solo, you are always the host, so everything works.",
+      "features": [
+        "Player: no knockdowns, instant recovery, instant interact, longer arms, attack speed",
+        "Movement: super speed, super jump, unlimited jump, no fall damage, low gravity, fly",
+        "Money (host): unlimited money, set your own amount, free shopping, unlock all apps, gambling winner, friends win too",
+        "Shift (host): always meet quota, freeze work timer, unlock all floors, jump to a day",
+        "Shift (anyone): skip shift, skip review, game speed. As a guest, skipping only counts as a vote",
+        "Calls (host): max caller trust, callers don't hang up, no viruses",
+        "Fighting (host): one-hit knockdowns",
+        "Teleport: break rooms, start point, other players, go back, save spots"
+      ],
+      "offlineOnly": false,
+      "menu": {
+        "version": "1.0.0",
+        "url": "https://fashionfunds.github.io/liberty-hub/menus/liberty-scams-1.0.0.exe",
+        "sha256": "4e44049ca9b81e48faf52b6555c58a5e3346817c6bb81b89b39b6b045bef99e6",
+        "size": 1953792,
+        "notes": "First release. The game is in Early Access, so an update to it can stop an option working. The menu tells you which one."
+      },
+      "settingsFolder": "LibertyScams",
+      "howTo": [
+        "Start the game with Play here, then press Open menu. The menu connects by itself.",
+        "Press Insert to show or hide the menu. Use borderless or windowed mode.",
+        "Playing solo, or hosting a lobby? Everything works.",
+        "In someone else's lobby, options tagged Host in the menu stay off, because the host's game decides those.",
+        "Playing with others? Check that they are fine with it. Free shopping, all apps, no viruses, max trust and the quota count for the whole lobby.",
+        "No knockdowns also stops you from hitting other players. Use Instant recovery if you want to hit them.",
+        "In Competitive mode with other players, the whole menu switches off.",
+        "Close the menu when you are done, and every switch goes back to normal. Money and progress you already got stay."
+      ]
     }
   ]
 }
