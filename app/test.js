@@ -158,3 +158,27 @@ test('display names', () => {
   A.deepEqual(c.accountFrom({ user_metadata: { display_name: 'Owl', full_name: 'Other' } }), { name: 'Owl', suggested: 'Owl' });
   A.deepEqual(c.accountFrom({ user_metadata: { full_name: 'Other' } }), { name: '', suggested: 'Other' });
 });
+
+test('name accounts: the app and the database agree on the sign-in, and the owner tools work', async () => {
+  A.equal(c.loginEmail('  Night   Owl '), 'night.owl@fashionfunds.github.io'); A.equal(c.loginEmail('A_b-9'), 'a_b-9@fashionfunds.github.io');
+  for (const bad of ['', 'ab', 'x'.repeat(21), 'a.b', 'me@x.y', '-abc', 'abc ​', 'Zoë']) A.throws(() => c.loginEmail(bad));
+  const hub = { supabaseUrl: 'https://x', supabaseKey: 'k' }, say = (status, body) => async () => new Response(JSON.stringify(body), { status });
+  await A.rejects(c.createAccount(hub, 'Owl', 'short'), /8 characters/); await A.rejects(c.createAccount(hub, 'Night Owl', 'night owl'), /same as/);
+  await A.rejects(c.createAccount(hub, 'Owl', 'long enough', say(422, { error_code: 'user_already_exists' })), /taken/);
+  await A.rejects(c.createAccount(hub, 'Owl', 'long enough', say(200, { id: 1 })), (e) => e.service === true);
+  await A.rejects(c.nameSignIn(hub, 'Owl', 'nope', say(400, { error_code: 'invalid_credentials' })), (e) => /do not match/.test(e.message) && !e.service);
+  A.equal((await c.createAccount(hub, 'Owl', 'long enough', say(200, { access_token: 'a', refresh_token: 'b', expires_in: 3600 }))).token, 'a');
+  const { PGlite } = await import('@electric-sql/pglite'), { pgcrypto } = await import('@electric-sql/pglite/contrib/pgcrypto');
+  const db = new PGlite({ extensions: { pgcrypto } }), read = (f) => fs.readFileSync(path.join(__dirname, '../backend', f), 'utf8'), id = '00000000-0000-0000-0000-000000000001';
+  await db.exec(`create role anon; create role authenticated; create schema auth; create schema extensions; create extension pgcrypto schema extensions; grant usage on schema auth to anon, authenticated;
+    create table auth.users (id uuid primary key, email text, encrypted_password text, updated_at timestamptz); create table auth.sessions (user_id uuid);
+    insert into auth.users values ('${id}', '${c.loginEmail('Night Owl')}', 'old'); insert into auth.sessions values ('${id}');
+    create function auth.uid() returns uuid language sql stable as $$ select '${id}'::uuid $$;`);
+  await db.exec(read('announcements.sql')); await db.exec(read('accounts.sql')); await db.exec(read('accounts.sql'));
+  const one = async (q) => Object.values((await db.query(q)).rows[0])[0];
+  A.match(await one("select private.add_poster(' night  OWL ', 'Liberty', true)"), /can now post/); A.match(await one("select private.add_poster('Nobody', 'X')"), /No account/);
+  A.equal((await one('select my_poster()')).owner, true);
+  A.match(await one("select private.reset_password('Night Owl', 'brand-new-pass')"), /changed/); A.match(await one("select private.reset_password('Night Owl', 'x')"), /at least 8/);
+  A.equal(await one("select encrypted_password = extensions.crypt('brand-new-pass', encrypted_password) from auth.users"), true); A.equal(Number(await one('select count(*) from auth.sessions')), 0);
+  await db.exec('set role authenticated'); await A.rejects(db.query("select private.reset_password('Night Owl', 'hacked-pass')"), /denied/);
+});

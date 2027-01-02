@@ -62,7 +62,7 @@ async function state() {
       update: !!(have && g.menu && core.compareVersions(g.menu.version, have) > 0), progress: busy.get(g.id) ?? null };
   }));
   return { games, steam: !!sp, offline: online && !fresh, announcement: hub.announcement, discord: !!hub.discordUrl,
-    discordLogin: hub.discordLogin, site: online, version: app.getVersion(), appUpdate: online && core.compareVersions(hub.version, app.getVersion()) > 0 ? hub.version : '' };
+    discordLogin: hub.discordLogin, accounts: hub.accounts, sync: hub.accounts || hub.discordLogin, site: online, version: app.getVersion(), appUpdate: online && core.compareVersions(hub.version, app.getVersion()) > 0 ? hub.version : '' };
 }
 
 const find = (id) => { const g = catalog.find((x) => x.id === id); if (!g) throw new Error('That game is no longer in the hub.'); return g; };
@@ -74,7 +74,7 @@ const handle = (name, fn) => ipcMain.handle(name, async (e, ...a) => {
   if (!win || e.sender !== win.webContents) return { error: 'Not allowed.' };
   try { return { ok: await fn(...a) }; } catch (err) {
     const net_ = /^net::|fetch failed|ERR_/.test(err.message);
-    return { error: net_ ? 'Could not connect. Check your internet and try again.' : err.code === 'EBUSY' || err.code === 'EPERM' ? 'The menu is still open. Close it and try again.' : err.message };
+    return { service: net_ || err.service || err.name === 'TimeoutError' || undefined, error: net_ ? 'Could not connect. Check your internet and try again.' : err.code === 'EBUSY' || err.code === 'EPERM' ? 'The menu is still open. Close it and try again.' : err.message };
   }
 });
 
@@ -160,6 +160,8 @@ handle('signIn', async (email, password) => {
   if (!me.poster) { await keepLogin(null); throw new Error('That account is not on the list of people who can post.'); }
   return me;
 });
+handle('createAccount', async (name, password) => { await keepLogin(await core.createAccount(hub, name, password, fetchFn)); return whoami(); });
+handle('nameSignIn', async (name, password) => { await keepLogin(await core.nameSignIn(hub, name, password, fetchFn)); return whoami(); });
 handle('signOut', async () => { poster = null; await keepLogin(null); });
 const PORT = 47821;
 const openUrl = (u) => (dev && process.env.HUB_OPEN ? fetchFn(u).catch(() => {}) : shell.openExternal(u));

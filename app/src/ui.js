@@ -192,7 +192,7 @@ function newsView() {
   } }, h('label', { class: 'wide' }, 'Title', field('input', 'title', { maxlength: 100, minlength: 3, required: true })), h('label', { class: 'wide' }, 'Message (optional)', field('textarea', 'body', { maxlength: 2000, rows: 4 })),
     h('div', { class: 'wide row' }, h('button', { class: 'main', id: 'announce' }, 'Send to everyone'), h('span', { class: 'dim' }, `Posting as ${me.name}`)));
   return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Announcements'), h('p', { class: 'dim' }, 'News from the Liberty team.'))), form, h('div', { id: 'news' }),
-    me ? h('button', { class: 'small team', onclick: async () => { await hub.signOut(); signedIn(null); } }, 'Sign out') : !account && h('button', { class: 'small team', onclick: () => { $('#loginmsg').textContent = ''; $('#login').showModal(); } }, 'Team sign in')];
+    me && !S.accounts ? h('button', { class: 'small team', onclick: async () => { await hub.signOut(); signedIn(null); } }, 'Sign out') : !account && !S.accounts && h('button', { class: 'small team', onclick: () => { $('#loginmsg').textContent = ''; $('#login').showModal(); } }, 'Team sign in')];
 }
 $('#nologin').addEventListener('click', () => $('#login').close());
 $('#login').addEventListener('close', () => { $('#password').value = ''; });
@@ -207,16 +207,17 @@ $('#login form').addEventListener('submit', async (e) => {
 let account = null, favTimer = 0;
 const configs = {};
 function drawAccount() {
-  const b = $('#acct'); b.hidden = !account && !S.discordLogin; b.textContent = account ? account.name || 'Choose a name' : 'Sign in';
+  const b = $('#acct'); b.hidden = !account && !S.sync; b.textContent = account ? account.name || 'Choose a name' : 'Sign in';
 }
 async function signedIn(v, fresh) {
   account = v?.account || null; me = v?.poster || null;
   for (const k of Object.keys(configs)) delete configs[k];
   drawAccount();
+  if (!account && S.accounts && !skipped) welcome(!!store('had-account'));
   if (view !== 'suggestion' && view !== 'issue') draw(true);
   if (!account) return;
   if (!account.name) askName(true);
-  if (!S.discordLogin) return;   // syncing starts when accounts launch
+  if (!S.sync) return;   // syncing starts when accounts launch
   // A new sign-in joins both lists. After that the account's list wins, unless this PC has changes that were not sent yet.
   const r = await hub.favorites();
   if (r.error) return;
@@ -224,6 +225,32 @@ async function signedIn(v, fresh) {
   setFavs(both); drawMine(); if (view === 'games') draw(true);
   if (JSON.stringify([...both].sort()) !== JSON.stringify([...r.v].sort())) sendFavs();
 }
+// The first thing people see once accounts are on. If the account service can't be reached, they can still get in.
+let joining = true, skipped = false;
+function welcome(back) {
+  joining = !back; const d = $('#welcome');
+  $('#wtitle').textContent = joining ? 'Welcome to Liberty Hub' : 'Welcome back';
+  $('#wtext').textContent = joining ? 'Choose a display name and password. That is your account.' : 'Sign in with your display name and password.';
+  $('#wgo').textContent = joining ? 'Create account' : 'Sign in';
+  $('#wswap').textContent = joining ? 'I already have an account' : 'Create a new account';
+  $('#wnote').hidden = !joining; $('#wmsg').textContent = ''; $('#wpass').autocomplete = joining ? 'new-password' : 'current-password';
+  if (!d.open) { $('#wskip').hidden = true; d.showModal(); $('#wname').focus(); }
+}
+const closeWelcome = () => { $('#wpass').value = ''; $('#wshow').checked = false; $('#wpass').type = 'password'; $('#welcome').close(); };
+$('#welcome').addEventListener('cancel', (e) => e.preventDefault());
+$('#welcome').addEventListener('close', () => { if (!account && !skipped && S.accounts) welcome(!joining); });
+$('#wswap').addEventListener('click', () => welcome(joining));
+$('#wshow').addEventListener('change', (e) => { $('#wpass').type = e.target.checked ? 'text' : 'password'; });
+$('#wprivacy').addEventListener('click', () => act('link', 'privacy'));
+$('#wskip').addEventListener('click', () => { skipped = true; closeWelcome(); toast('You can sign in later from the bottom left.'); });
+$('#welcome form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const b = $('#wgo'); b.disabled = $('#wswap').disabled = true; $('#wmsg').textContent = '';
+  const r = await hub[joining ? 'createAccount' : 'nameSignIn']($('#wname').value, $('#wpass').value);
+  b.disabled = $('#wswap').disabled = false;
+  if (r.error) { $('#wmsg').textContent = r.error; if (r.service) $('#wskip').hidden = false; return; }
+  skipped = false; store('had-account', true); account = r.v.account; closeWelcome();
+  toast(joining ? `Welcome, ${account.name}.` : `Welcome back, ${account.name}.`); signedIn(r.v, true);
+});
 // Everyone who signs in picks a name first. They can change it later from their account page.
 let mustName = false;
 function askName(must) {
@@ -246,8 +273,9 @@ $('#named form').addEventListener('submit', async (e) => {
   if (view === 'account') draw(true);
 });
 async function sendFavs() { const r = await hub.saveFavorites(favList()); store('favs-unsent', !!r.error); }
-globalThis.onFavs = () => { if (!account || !S.discordLogin) return; store('favs-unsent', true); clearTimeout(favTimer); favTimer = setTimeout(sendFavs, 800); };
+globalThis.onFavs = () => { if (!account || !S.sync) return; store('favs-unsent', true); clearTimeout(favTimer); favTimer = setTimeout(sendFavs, 800); };
 function accountView() {
+  if (!account && S.accounts) return [h('div', { class: 'head' }, h('h1', {}, 'Your account')), h('div', { class: 'panel stack copy' }, h('p', {}, 'Sign in to save your menu configs and favorites, and get them back on any PC.'), h('button', { class: 'main', onclick: () => welcome(true) }, 'Sign in or create an account'))];
   if (!account) return [h('div', { class: 'head' }, h('h1', {}, 'Sign in')), h('div', { class: 'panel stack copy' },
     h('p', {}, 'Sign in to save your menu configs and favorites, and get them back on any PC. You can use everything else without an account.'),
     h('div', { class: 'row' }, h('button', { class: 'discord', onclick: async (e) => {
@@ -257,12 +285,12 @@ function accountView() {
       if (r.v.account.name) toast(`Signed in as ${r.v.account.name}.`); signedIn(r.v, true);
     } }, 'Sign in with Discord'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep')),
     h('p', { class: 'dim' }, 'Discord opens in your browser. We never see your Discord password.'))];
-  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, account.name || 'Your account'), h('p', { class: 'dim' }, S.discordLogin ? 'Your favorites and saved configs follow this account. Save a config from any game\'s page.' : 'You are signed in.'))),
-    h('div', { class: 'row' }, h('button', { onclick: () => askName(!account.name) }, 'Change display name'), h('button', { onclick: async () => { await hub.signOut(); signedIn(null); toast('Signed out.'); } }, 'Sign out'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep'),
-      S.discordLogin && h('button', { onclick: async () => { if (!await ask('Delete your Liberty Hub account? Your saved configs and synced favorites are erased and can\'t be brought back.')) return; const r = await hub.deleteAccount(); if (r.error) return toast(r.error); signedIn(null); toast('Your account was deleted.'); } }, 'Delete account'))];
+  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, account.name || 'Your account'), h('p', { class: 'dim' }, S.sync ? 'Your favorites and saved configs follow this account. Save a config from any game\'s page.' : 'You are signed in.'))),
+    h('div', { class: 'row' }, !S.accounts && h('button', { onclick: () => askName(!account.name) }, 'Change display name'), h('button', { onclick: async () => { await hub.signOut(); signedIn(null); toast('Signed out.'); } }, 'Sign out'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep'),
+      S.sync && h('button', { onclick: async () => { if (!await ask('Delete your Liberty Hub account? Your saved configs and synced favorites are erased and can\'t be brought back.')) return; const r = await hub.deleteAccount(); if (r.error) return toast(r.error); signedIn(null); toast('Your account was deleted.'); } }, 'Delete account'))];
 }
 function configsBox(g) {
-  if (!g.settingsFolder || !S.discordLogin) return null;
+  if (!g.settingsFolder || !S.sync) return null;
   const head = h('h2', {}, 'Your configs');
   if (!account) return h('div', {}, head, h('p', { class: 'dim' }, 'Sign in to save this menu\'s switches, sliders and keybinds.'), h('button', { class: 'small', style: 'margin-top:8px', onclick: () => show('account') }, 'Sign in'));
   const list = h('div'), name = h('input', { class: 'field', maxlength: 40, placeholder: 'Config name', 'aria-label': 'Config name' });
@@ -310,4 +338,4 @@ setInterval(() => { if (!document.hidden) sync(true); }, 600000);
 addEventListener('blur', () => document.body.classList.add('away'));
 addEventListener('focus', () => document.body.classList.remove('away'));
 draw();
-sync(true).then(async () => { checkNews(); const r = await hub.me(); if (r.v) signedIn(r.v); });
+sync(true).then(async () => { checkNews(); const r = await hub.me(); if (r.v) signedIn(r.v); else if (r.error) skipped = true; });

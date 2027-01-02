@@ -48,7 +48,7 @@ function cleanHub(raw, { allowHttp = false } = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
   return {
     version: VERSION.test(r.version) ? r.version : '0', discordUrl: httpsUrl(r.discordUrl),
-    announcement: text(r.announcement, 240), discordLogin: r.discordLogin === true,
+    announcement: text(r.announcement, 240), discordLogin: r.discordLogin === true, accounts: r.accounts === true,
     supabaseUrl: httpsUrl(r.supabaseUrl, allowHttp).replace(/\/+$/, ''), supabaseKey: text(r.supabaseKey, 600)
   };
 }
@@ -189,6 +189,7 @@ async function callApi(hub, route, fetchFn, { body, token, method } = {}) {
   const err = new Error(raw.includes('rate_limited') || r.status === 429 ? 'That was a lot at once. Try again a bit later.'
     : raw.includes('not_allowed') ? 'This account is not allowed to do that.' : raw.includes('too_many') ? 'You can keep 10 configs for each game. Delete one first.' : raw.includes('"gone"') ? 'That announcement was deleted.' : 'That did not work. Check your connection and try again.');
   err.status = r.status;
+  err.code = text(data?.error_code || data?.code, 60);
   throw err;
 }
 async function listAnnouncements(hub, fetchFn) {
@@ -238,7 +239,37 @@ function cleanSettings(raw) {
   const out = String(raw || '').slice(0, 32768).split(/\r?\n/).filter((l) => /^[a-zA-Z_][^\u0000-\u001f\u007f]{0,299}$/.test(l) && l.includes('=')).slice(0, 1000).join('\n');
   return out ? out + '\n' : '';
 }
+// Name and password accounts. The name doubles as the sign-in, so it is unique and can't be changed.
+// Supabase wants something shaped like an email: this turns the name into an address that receives no mail.
+const LOGIN_HOST = 'fashionfunds.github.io';
+function loginName(v) {
+  const n = String(v || '').trim().replace(/\s+/g, ' ');
+  if (n.length < 3 || n.length > 20) throw new Error('Use 3 to 20 characters for your name.');
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9 _-]*[A-Za-z0-9])$/.test(n)) throw new Error('Use letters, numbers, spaces, - and _ in your name. Start and end with a letter or number.');
+  return n;
+}
+const loginEmail = (name) => `${loginName(name).toLowerCase().replaceAll(' ', '.')}@${LOGIN_HOST}`;
+async function createAccount(hub, name, password, fetchFn) {
+  const n = loginName(name), pw = String(password || '');
+  if (pw.length < 8) throw new Error('Use at least 8 characters for your password.');
+  if (Buffer.byteLength(pw) > 72) throw new Error('That password is too long. Use 72 characters or fewer.');
+  if (pw.toLowerCase() === n.toLowerCase()) throw new Error('Your password can\'t be the same as your name.');
+  let d;
+  try { d = await callApi(hub, '/auth/v1/signup', fetchFn, { body: { email: loginEmail(n), password: pw, data: { display_name: n } } }); }
+  catch (e) {
+    if (e.code === 'user_already_exists' || e.code === 'email_exists') throw new Error('That name is taken. Try another one.');
+    if (e.code === 'weak_password') throw new Error('That password is too easy to guess. Try a longer one.');
+    throw Object.assign(e, { service: true });
+  }
+  if (!d?.access_token) throw Object.assign(new Error('Accounts are not fully set up yet. Try again later.'), { service: true });
+  return session(d);
+}
+async function nameSignIn(hub, name, password, fetchFn) {
+  const email = loginEmail(name);
+  try { return session(await callApi(hub, '/auth/v1/token?grant_type=password', fetchFn, { body: { email, password: String(password || '') } })); }
+  catch (e) { if (e.code === 'invalid_credentials' || e.status === 400) throw new Error('That name and password do not match.'); throw Object.assign(e, { service: true }); }
+}
 const renew = async (hub, refresh, fetchFn) => session(await callApi(hub, '/auth/v1/token?grant_type=refresh_token', fetchFn, { body: { refresh_token: refresh } }));
 const rpc = (hub, name, body, fetchFn, token) => callApi(hub, `/rest/v1/rpc/${name}`, fetchFn, { body, token });
 
-module.exports = { callApi, startPkce, finishPkce, checkName, accountFrom, getAccount, setName, cleanSettings, listAnnouncements, latestAnnouncement, signIn, renew, rpc, cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };
+module.exports = { callApi, startPkce, finishPkce, loginEmail, createAccount, nameSignIn, checkName, accountFrom, getAccount, setName, cleanSettings, listAnnouncements, latestAnnouncement, signIn, renew, rpc, cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };

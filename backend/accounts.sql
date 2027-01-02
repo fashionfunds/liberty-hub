@@ -60,3 +60,44 @@ end $$;
 
 revoke all on function public.save_config(text, text, text), public.save_favorites(text[]), public.delete_account() from public, anon, authenticated;
 grant execute on function public.save_config(text, text, text), public.save_favorites(text[]), public.delete_account() to authenticated;
+
+-- Name and password accounts. Supabase needs something shaped like an email, so the name is turned into
+-- one that receives no mail: "Night Owl" becomes night.owl@fashionfunds.github.io. Nobody ever sees it in the hub.
+create schema if not exists private;
+create or replace function private.login_email(p_name text) returns text
+language sql immutable set search_path = '' as $$
+  select case when position('@' in p_name) > 0 then lower(btrim(p_name))
+    else replace(lower(regexp_replace(btrim(p_name), '\s+', ' ', 'g')), ' ', '.') || '@fashionfunds.github.io' end;
+$$;
+
+-- Run these yourself in the SQL Editor, with the name people sign in with:
+--   select private.add_poster('Liberty', 'Liberty', true);      (account name, name shown on announcements, true = owner)
+--   select private.remove_poster('Night Owl');
+--   select private.reset_password('Night Owl', 'a-new-password');
+create or replace function private.add_poster(p_email text, p_name text, p_owner boolean default false) returns text
+language plpgsql set search_path = '' as $$
+declare u uuid;
+begin
+  select id into u from auth.users where lower(email) = private.login_email(p_email);
+  if u is null then return 'No account with that name yet. Create it in the hub first.'; end if;
+  insert into private.posters values (u, p_name, p_owner) on conflict (user_id) do update set name = excluded.name, owner = excluded.owner;
+  return p_name || ' can now post announcements.';
+end $$;
+create or replace function private.remove_poster(p_email text) returns text
+language plpgsql set search_path = '' as $$
+begin
+  delete from private.posters where user_id in (select id from auth.users where lower(email) = private.login_email(p_email));
+  return case when found then 'They can no longer post.' else 'They were not on the list.' end;
+end $$;
+create or replace function private.reset_password(p_name text, p_new text) returns text
+language plpgsql set search_path = '' as $$
+declare u uuid;
+begin
+  if char_length(p_new) < 8 then return 'Use at least 8 characters.'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_new, extensions.gen_salt('bf', 10)), updated_at = now()
+    where lower(email) = private.login_email(p_name) returning id into u;
+  if u is null then return 'No account with that name.'; end if;
+  delete from auth.sessions where user_id = u;   -- signs out every PC that was using the old password
+  return 'Password changed.';
+end $$;
+revoke all on function private.login_email(text), private.add_poster(text, text, boolean), private.remove_poster(text), private.reset_password(text, text) from public;
