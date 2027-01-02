@@ -154,6 +154,49 @@
         "Close the menu when you are done, and everything it switched on goes back to normal."
       ],
       "settingsFolder": "LibertyHitman"
+    },
+    {
+      "id": "watch-dogs-2",
+      "name": "Watch Dogs 2",
+      "menuName": "Liberty Dogs 2",
+      "steamAppId": 447040,
+      "art": "",
+      "image": "",
+      "genres": [
+        "Action",
+        "Adventure"
+      ],
+      "tagline": "Solo, offline play only. Open it once you are in the game.",
+      "summary": "Liberty Dogs 2 is our menu for Watch Dogs 2. It is for solo, offline play only, and it stays off while EasyAntiCheat is running or other players are around.",
+      "features": [
+        "Player: unlimited health, unlimited battery, speed, fly, unlock the drone and jumper",
+        "Stealth: invisible to enemies, no police, end chases, small or big blackout",
+        "Weapons: unlimited ammo, no reload, fill every gun, no recoil, perfect accuracy, rapid fire, one-hit kills, gun damage",
+        "Progress: unlimited money, set your own amount, gain followers, free research upgrade, research points",
+        "Vehicle: unlimited vehicle health, get in or blow up the one you aim at",
+        "Teleport: where you aim, go back, save spots",
+        "World: time of day, stop time, game speed"
+      ],
+      "offlineOnly": true,
+      "menu": {
+        "version": "1.0.0",
+        "url": "https://fashionfunds.github.io/liberty-hub/menus/liberty-dogs-2-1.0.0.exe",
+        "sha256": "54a8c35ed42d3c92b7294f38960010b6c22f882bfa5058144fada00ee5dc62c6",
+        "size": 1923072,
+        "notes": "First release. Built for game version 1.17."
+      },
+      "settingsFolder": "LibertyDogs2",
+      "howTo": [
+        "First time only: in Steam, right-click Watch Dogs 2, open Properties and find Launch Options.",
+        "Type this there: -eac_launcher",
+        "That starts the game without EasyAntiCheat and turns multiplayer off. The menu stays off while EasyAntiCheat is running, and it won't turn it off for you.",
+        "Back up your save. The game has one save and saves over it by itself, so money, followers and research stay.",
+        "Use borderless or windowed mode. Full screen covers the menu.",
+        "Start the game from Steam and load your save, then press Open menu here. The menu connects by itself.",
+        "Press Insert to show or hide the menu. Get in, Blow it up and Teleport where you aim work best with a key, which you can set on the Keybinds page.",
+        "Close the menu when you are done, and every switch goes back to normal.",
+        "Before you play online, take -eac_launcher out again."
+      ]
     }
   ]
 }

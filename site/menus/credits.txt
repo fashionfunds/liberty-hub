@@ -270,3 +270,11 @@ Liberty Hitman: credits and licenses
 Where things are in the game was worked out with help from ZHMModSDK by OrfeasZ and contributors. No code from it is included.
 Uses Dear ImGui (MIT) and the Inter font (SIL Open Font License 1.1). Those licenses are above.
 Not made or endorsed by IO Interactive.
+
+
+
+Liberty Dogs 2: credits and licenses
+
+Where things are in the game was worked out with help from the public wd2_internal project and the Watch Dogs 2 ScriptHook trainer scripts.
+Uses Dear ImGui (MIT) and the Inter font (SIL Open Font License 1.1). Those licenses are above.
+Not made or endorsed by Ubisoft.
