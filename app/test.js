@@ -123,3 +123,30 @@ test('announcements: only chosen people can post, everyone can heart once', asyn
   await as('authenticated', owner); await db.query('select delete_announcement($1)', [b]); A.equal((await db.query('select id from announcements')).rows.length, 1);
   await db.exec('reset role'); await db.query("select private.remove_poster('pal@x.y')"); await as('authenticated', friend); await A.rejects(send(), /not_allowed/);
 });
+
+test('accounts: people only reach their own configs, with limits, and can delete everything', async () => {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = new PGlite(), read = (f) => fs.readFileSync(path.join(__dirname, '../backend', f), 'utf8');
+  const [a, b] = [1, 2].map((n) => `00000000-0000-0000-0000-00000000000${n}`);
+  await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to anon, authenticated;
+    create table auth.users (id uuid primary key, email text); insert into auth.users values ('${a}','a@x.y'),('${b}','b@x.y');
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;`);
+  await db.exec(read('announcements.sql')); await db.exec(read('accounts.sql')); await db.exec(read('accounts.sql'));
+  const as = (role, uid = '') => db.exec(`reset role; set test.uid = '${uid}'; set role ${role}`);
+  const save = (n, g = 'elden-ring', d = 'god=1') => db.query('select save_config($1,$2,$3)', [g, n, d]), rows = async (t = 'configs') => (await db.query(`select * from ${t}`)).rows;
+  await as('anon'); await A.rejects(save('x'), /denied/); await A.rejects(rows(), /denied/);
+  await as('authenticated', a);
+  await save('Chaos'); await save('Chaos', 'elden-ring', 'god=0'); A.equal((await rows()).length, 1); A.equal((await rows())[0].data, 'god=0');
+  for (let i = 0; i < 9; i++) await save('c' + i);
+  await A.rejects(save('one more'), /too_many/); await save('Chaos'); await A.rejects(save('x', '../bad')); await A.rejects(save('big', 'hitman-3', 'x'.repeat(40000)));
+  await db.query("select save_favorites('{elden-ring,hitman-3}')"); await A.rejects(db.query("select save_favorites('{\"<b>\"}')"), /not_allowed/);
+  await A.rejects(db.query(`insert into configs(user_id,game,name,data) values ('${b}','x','y','z')`), /denied/);
+  await as('authenticated', b); A.equal((await rows()).length, 0); A.equal((await rows('favorites')).length, 0);
+  await db.query('delete from configs'); await as('authenticated', a); A.equal((await rows()).length, 10);
+  await db.query('select delete_account()'); A.equal((await rows()).length, 0);
+  await db.exec('reset role'); A.deepEqual((await rows('auth.users')).map((u) => u.id), [b]); A.equal((await rows()).length, 0);
+});
+test('settings files are cleaned', () => {
+  A.equal(c.cleanSettings('god=1\r\nbind=god=112\nbad line\n\u0007=1\nmem=spot|3.5\n'), 'god=1\nbind=god=112\nmem=spot|3.5\n');
+  A.equal(c.cleanSettings(''), ''); A.equal(c.cleanCatalog({ games: [{ id: 'a', name: 'A', steamAppId: 1, settingsFolder: '../Windows' }] })[0].settingsFolder, '');
+});

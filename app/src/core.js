@@ -38,7 +38,7 @@ function cleanCatalog(raw, { baseUrl = '', allowHttp = false } = {}) {
       id: g.id, name: text(g.name, 80), menuName: text(g.menuName, 80) || `${text(g.name, 70)} menu`, steamAppId: g.steamAppId,
       art: text(g.art, 30), image, summary: text(g.summary, 400),
       features: lines(g.features, 30, 160), howTo: lines(g.howTo, 10, 240), genres: lines(g.genres, 4, 30),
-      offlineOnly: g.offlineOnly === true, menu
+      offlineOnly: g.offlineOnly === true, menu, settingsFolder: /^Liberty[A-Za-z0-9]{1,30}$/.test(g.settingsFolder) ? g.settingsFolder : ''
     });
   }
   return games;
@@ -48,7 +48,7 @@ function cleanHub(raw, { allowHttp = false } = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
   return {
     version: VERSION.test(r.version) ? r.version : '0', discordUrl: httpsUrl(r.discordUrl),
-    announcement: text(r.announcement, 240),
+    announcement: text(r.announcement, 240), discordLogin: r.discordLogin === true,
     supabaseUrl: httpsUrl(r.supabaseUrl, allowHttp).replace(/\/+$/, ''), supabaseKey: text(r.supabaseKey, 600)
   };
 }
@@ -178,16 +178,16 @@ async function postEntry(hub, e, fetchFn) {
 
 // Announcements. Reading and hearts need no account. Posting needs a signed-in person on the database's list.
 const ready = (hub) => !!(hub.supabaseUrl && hub.supabaseKey);
-async function callApi(hub, route, fetchFn, { body, token } = {}) {
+async function callApi(hub, route, fetchFn, { body, token, method } = {}) {
   if (!ready(hub)) throw new Error('This is not switched on yet.');
   const headers = { ...authHeaders(hub.supabaseKey), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-  const r = await fetchFn(hub.supabaseUrl + route, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+  const r = await fetchFn(hub.supabaseUrl + route, { method: method || (body ? 'POST' : 'GET'), headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(10000) });
   const raw = await r.text();
   let data = null;
   try { data = raw ? JSON.parse(raw) : null; } catch {}
   if (r.ok) return data;
   const err = new Error(raw.includes('rate_limited') || r.status === 429 ? 'That was a lot at once. Try again a bit later.'
-    : raw.includes('not_allowed') ? 'This account is not allowed to do that.' : raw.includes('"gone"') ? 'That announcement was deleted.' : 'That did not work. Check your connection and try again.');
+    : raw.includes('not_allowed') ? 'This account is not allowed to do that.' : raw.includes('too_many') ? 'You can keep 10 configs for each game. Delete one first.' : raw.includes('"gone"') ? 'That announcement was deleted.' : 'That did not work. Check your connection and try again.');
   err.status = r.status;
   throw err;
 }
@@ -209,7 +209,24 @@ async function signIn(hub, email, password, fetchFn) {
   try { return session(await callApi(hub, '/auth/v1/token?grant_type=password', fetchFn, { body: { email: text(email, 200).trim(), password: text(password, 200) } })); }
   catch (e) { if (e.status === 400) throw new Error('That email and password do not match.'); throw e; }
 }
+// Discord sign-in happens in the person's own browser. The browser hands back a one-time code that only this copy of the hub can use.
+function startPkce(hub, redirect) {
+  const verifier = crypto.randomBytes(48).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  const q = new URLSearchParams({ provider: 'discord', redirect_to: redirect, code_challenge: challenge, code_challenge_method: 's256' });
+  return { verifier, url: `${hub.supabaseUrl}/auth/v1/authorize?${q}` };
+}
+const finishPkce = async (hub, code, verifier, fetchFn) => session(await callApi(hub, '/auth/v1/token?grant_type=pkce', fetchFn, { body: { auth_code: code, code_verifier: verifier } }));
+async function accountName(hub, token, fetchFn) {
+  const u = await callApi(hub, '/auth/v1/user', fetchFn, { token }), m = u?.user_metadata || {};
+  return text(m.custom_claims?.global_name || m.full_name || m.name || u?.email || 'Signed in', 60);
+}
+// Menu settings are short "name=value" lines. Anything else is dropped.
+function cleanSettings(raw) {
+  const out = String(raw || '').slice(0, 32768).split(/\r?\n/).filter((l) => /^[a-zA-Z_][^\u0000-\u001f\u007f]{0,299}$/.test(l) && l.includes('=')).slice(0, 1000).join('\n');
+  return out ? out + '\n' : '';
+}
 const renew = async (hub, refresh, fetchFn) => session(await callApi(hub, '/auth/v1/token?grant_type=refresh_token', fetchFn, { body: { refresh_token: refresh } }));
 const rpc = (hub, name, body, fetchFn, token) => callApi(hub, `/rest/v1/rpc/${name}`, fetchFn, { body, token });
 
-module.exports = { listAnnouncements, latestAnnouncement, signIn, renew, rpc, cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };
+module.exports = { callApi, startPkce, finishPkce, accountName, cleanSettings, listAnnouncements, latestAnnouncement, signIn, renew, rpc, cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };

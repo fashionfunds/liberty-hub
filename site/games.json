@@ -39,7 +39,8 @@
         "Press Insert to show or hide the menu. Use borderless or windowed mode.",
         "In co-op, each player needs their own copy, and some options only work for the host. Changes affect the shared save, so ask your crew first.",
         "To uninstall, close the game and press Remove in the menu before you remove it here."
-      ]
+      ],
+      "settingsFolder": "LibertyDDS2"
     },
     {
       "id": "elden-ring",
@@ -77,7 +78,8 @@
         "Load your character, then press Insert to show or hide the menu. Use borderless or windowed mode.",
         "Use a separate character, and never take an edited one online. It can get you banned.",
         "To uninstall, close the game and press Remove in the menu before you remove it here."
-      ]
+      ],
+      "settingsFolder": "LibertyRing"
     },
     {
       "id": "elden-ring-nightreign",
@@ -114,7 +116,8 @@
         "Load your character, then press Insert to show or hide the menu. Use borderless or windowed mode.",
         "Do not take an edited save online later. Changed murk stays in your save and can get you banned.",
         "To uninstall, close the game and press Remove in the menu before you remove it here."
-      ]
+      ],
+      "settingsFolder": "LibertyNightreign"
     },
     {
       "id": "hitman-3",
@@ -149,7 +152,8 @@
         "Scores from missions played with the menu can end up on the leaderboards, so keep it closed when you play for a score.",
         "Your Freelancer progress is kept online by the game's makers. Changed Merces cannot be undone and could put your account at risk.",
         "Close the menu when you are done, and everything it switched on goes back to normal."
-      ]
+      ],
+      "settingsFolder": "LibertyHitman"
     }
   ]
 }

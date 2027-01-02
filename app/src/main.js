@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, net, Menu, safeStorage } = require('
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const http = require('node:http');
 const { execFile } = require('node:child_process');
 const core = require('./core');
 const config = require('./config.json');
@@ -61,7 +62,7 @@ async function state() {
       update: !!(have && g.menu && core.compareVersions(g.menu.version, have) > 0), progress: busy.get(g.id) ?? null };
   }));
   return { games, steam: !!sp, offline: online && !fresh, announcement: hub.announcement, discord: !!hub.discordUrl,
-    site: online, version: app.getVersion(), appUpdate: online && core.compareVersions(hub.version, app.getVersion()) > 0 ? hub.version : '' };
+    discordLogin: hub.discordLogin, site: online, version: app.getVersion(), appUpdate: online && core.compareVersions(hub.version, app.getVersion()) > 0 ? hub.version : '' };
 }
 
 const find = (id) => { const g = catalog.find((x) => x.id === id); if (!g) throw new Error('That game is no longer in the hub.'); return g; };
@@ -104,7 +105,7 @@ handle('play', async (id) => {
 });
 handle('store', (id) => shell.openExternal(`https://store.steampowered.com/app/${find(id).steamAppId}`));
 handle('link', async (which) => {
-  const url = which === 'discord' ? hub.discordUrl : which === 'download' && online ? `${siteUrl}#download` : '';
+  const url = which === 'discord' ? hub.discordUrl : which === 'download' && online ? `${siteUrl}#download` : which === 'privacy' && online ? `${siteUrl}privacy.html` : '';
   if (!url) throw new Error('That link has not been added yet.');
   await shell.openExternal(url);
 });
@@ -131,7 +132,11 @@ async function token() {
 }
 async function whoami() {
   const t = await token();
-  return poster = t ? await core.rpc(hub, 'my_poster', {}, fetchFn, t) : null;
+  poster = null;
+  if (!t) return { account: null, poster: null };
+  const [name, p] = await Promise.all([core.accountName(hub, t, fetchFn), core.rpc(hub, 'my_poster', {}, fetchFn, t).catch((e) => { if (e.status === 404) return null; throw e; })]);
+  poster = p;
+  return { account: { name }, poster: p };
 }
 async function asPoster(name, body) {
   const t = await token();
@@ -152,10 +157,77 @@ handle('me', whoami);
 handle('signIn', async (email, password) => {
   await keepLogin(await core.signIn(hub, email, password, fetchFn));
   const me = await whoami();
-  if (!me) { await keepLogin(null); throw new Error('That account is not on the list of people who can post.'); }
+  if (!me.poster) { await keepLogin(null); throw new Error('That account is not on the list of people who can post.'); }
   return me;
 });
 handle('signOut', async () => { poster = null; await keepLogin(null); });
+const PORT = 47821;
+const openUrl = (u) => (dev && process.env.HUB_OPEN ? fetchFn(u).catch(() => {}) : shell.openExternal(u));
+let waiting = null;
+handle('discordSignIn', async () => {
+  if (!hub.discordLogin) throw new Error('Discord sign-in is not switched on yet.');
+  waiting?.stop();
+  const { verifier, url } = core.startPkce(hub, `http://127.0.0.1:${PORT}/done`);
+  const code = await new Promise((ok, no) => {
+    const page = (t) => `<!DOCTYPE html><meta charset="utf-8"><title>Liberty Hub</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#3a3e44;color:#fff;font:600 22px system-ui;text-align:center">${t}</body>`;
+    const server = http.createServer((q, a) => {
+      const u = new URL(q.url, 'http://127.0.0.1');
+      if (q.method !== 'GET' || u.pathname !== '/done' || !(u.searchParams.has('code') || u.searchParams.has('error'))) { a.writeHead(404).end(); return; }
+      const c = u.searchParams.get('code');
+      a.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' }).end(page(c ? 'Almost there. You can close this tab and go back to Liberty Hub.' : 'Sign-in was cancelled. You can close this tab.'));
+      stop(); c ? ok(c) : no(new Error('Sign-in was cancelled.'));
+    });
+    const timer = setTimeout(() => { stop(); no(new Error('Sign-in took too long. Try again.')); }, 300000);
+    const stop = () => { clearTimeout(timer); server.close(); if (waiting?.stop === cancel) waiting = null; };
+    const cancel = () => { stop(); no(new Error('Sign-in was started again.')); };
+    waiting = { stop: cancel };
+    server.on('error', () => { stop(); no(new Error('Sign-in could not start. Close other copies of the hub and try again.')); });
+    server.listen(PORT, '127.0.0.1', () => openUrl(url));
+  });
+  await keepLogin(await core.finishPkce(hub, code, verifier, fetchFn));
+  if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  return whoami();
+});
+async function asUser(fn) {
+  const t = await token();
+  if (!t) throw new Error('Sign in first.');
+  return fn(t);
+}
+handle('deleteAccount', () => asUser(async (t) => { await core.rpc(hub, 'delete_account', {}, fetchFn, t); await keepLogin(null); poster = null; }));
+handle('favorites', () => asUser(async (t) => (await core.callApi(hub, '/rest/v1/favorites?select=games', fetchFn, { token: t }))?.[0]?.games || []));
+handle('saveFavorites', (ids) => asUser((t) => core.rpc(hub, 'save_favorites', { p_games: (Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string').slice(0, 200) }, fetchFn, t)));
+
+// Saved configs: a copy of the menu's own settings file.
+const localData = () => (dev && process.env.HUB_LOCAL) || process.env.LOCALAPPDATA || '';
+function settingsFile(g) {
+  if (!g.settingsFolder || !localData()) throw new Error('This menu does not support saved configs yet.');
+  return path.join(localData(), g.settingsFolder, 'settings.txt');
+}
+handle('configs', (id) => asUser((t) => core.callApi(hub, `/rest/v1/configs?select=id,name,updated_at&game=eq.${find(id).id}&order=updated_at.desc`, fetchFn, { token: t })));
+handle('saveConfig', (id, name) => asUser(async (t) => {
+  const g = find(id), n = String(name || '').trim().slice(0, 40);
+  if (!n) throw new Error('Give the config a name.');
+  let raw = '';
+  try { raw = await fs.readFile(settingsFile(g), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const data = core.cleanSettings(raw);
+  if (!data) throw new Error(`Open ${g.menuName} and change something first, so there are settings to save.`);
+  await core.rpc(hub, 'save_config', { p_game: g.id, p_name: n, p_data: data }, fetchFn, t);
+}));
+handle('loadConfig', (id, config) => asUser(async (t) => {
+  const g = find(id), file = settingsFile(g);
+  if (process.platform === 'win32') {
+    const on = (await run('tasklist', ['/fo', 'csv', '/nh'])).toLowerCase();
+    if (on.includes(`"${g.id}-menu.exe"`) || on.includes(`"${g.settingsFolder.toLowerCase()}.exe"`)) throw new Error(`Close ${g.menuName} first, then load the config.`);
+  }
+  const row = (await core.callApi(hub, `/rest/v1/configs?select=data&id=eq.${Number(config)}&game=eq.${g.id}`, fetchFn, { token: t }))?.[0];
+  const data = core.cleanSettings(row?.data);
+  if (!data) throw new Error('That config could not be found.');
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.copyFile(file, path.join(path.dirname(file), 'settings-before-load.txt')).catch(() => {});
+  await fs.writeFile(file + '.new', data);
+  await fs.rename(file + '.new', file);
+}));
+handle('deleteConfig', (config) => asUser((t) => core.callApi(hub, `/rest/v1/configs?id=eq.${Number(config)}`, fetchFn, { token: t, method: 'DELETE' })));
 handle('announce', (title, body) => {
   const t = String(title || '').trim();
   if (t.length < 3) throw new Error('Write a title of at least 3 characters.');

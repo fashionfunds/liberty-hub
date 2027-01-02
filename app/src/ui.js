@@ -10,7 +10,7 @@ function h(tag, props = {}, ...kids) {
   return e;
 }
 let layout = 'grid'; try { if (localStorage.getItem('layout') === 'list') layout = 'list'; } catch {}
-let S = { games: [] }, view = 'games', open = '', filter = 'pc', loaded = false, toastT, seq = 0;
+let S = { games: [] }, view = 'news', open = '', filter = 'pc', loaded = false, toastT, seq = 0;
 const main = $('#main'), q = $('#q');
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 5000); }
@@ -33,8 +33,8 @@ async function sync(full) {
   if (n !== seq) return;
   if (r.error) return toast(r.error);
   S = r.v; loaded = true;
-  drawMine();
-  if (view === 'games') draw(true);
+  drawMine(); drawAccount();
+  if (view === 'games' || view === 'account') draw(true);
 }
 function show(v, id = '') { view = v; open = id; if (v !== 'games') q.value = ''; draw(); main.scrollTop = 0; }
 
@@ -87,6 +87,7 @@ function gameView(g) {
     !g.onPc && h('p', { class: 'dim' }, 'You need this game installed through Steam to use its menu.'),
     g.offlineOnly && h('p', { class: 'note' }, 'Offline play only. Never go online with this menu open.'),
     g.howTo.length > 0 && h('div', {}, h('h2', {}, 'How to use it'), h('ol', {}, g.howTo.map((t) => h('li', {}, t)))),
+    configsBox(g),
     g.features.length > 0 && h('div', {}, h('h2', {}, 'What it does'), h('ul', {}, g.features.map((f) => h('li', {}, f)))),
     g.menu?.notes && h('div', {}, h('h2', {}, `New in ${g.menu.version}`), h('p', {}, g.menu.notes)))];
 }
@@ -191,7 +192,7 @@ function newsView() {
   } }, h('label', { class: 'wide' }, 'Title', field('input', 'title', { maxlength: 100, minlength: 3, required: true })), h('label', { class: 'wide' }, 'Message (optional)', field('textarea', 'body', { maxlength: 2000, rows: 4 })),
     h('div', { class: 'wide row' }, h('button', { class: 'main', id: 'announce' }, 'Send to everyone'), h('span', { class: 'dim' }, `Posting as ${me.name}`)));
   return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Announcements'), h('p', { class: 'dim' }, 'News from the Liberty team.'))), form, h('div', { id: 'news' }),
-    me ? h('button', { class: 'small team', onclick: async () => { await hub.signOut(); me = null; draw(); } }, 'Sign out') : h('button', { class: 'small team', onclick: () => { $('#loginmsg').textContent = ''; $('#login').showModal(); } }, 'Team sign in')];
+    me ? h('button', { class: 'small team', onclick: async () => { await hub.signOut(); signedIn(null); } }, 'Sign out') : !account && h('button', { class: 'small team', onclick: () => { $('#loginmsg').textContent = ''; $('#login').showModal(); } }, 'Team sign in')];
 }
 $('#nologin').addEventListener('click', () => $('#login').close());
 $('#login').addEventListener('close', () => { $('#password').value = ''; });
@@ -199,8 +200,62 @@ $('#login form').addEventListener('submit', async (e) => {
   e.preventDefault(); const b = $('#dologin'); b.disabled = true; $('#loginmsg').textContent = '';
   const r = await hub.signIn($('#email').value, $('#password').value); b.disabled = false; $('#password').value = '';
   if (r.error) { $('#loginmsg').textContent = r.error; return; }
-  me = r.v; $('#login').close(); if (view === 'news') draw();
+  $('#login').close(); signedIn(r.v, true);
 });
+
+// Accounts: optional. They keep configs and favorites when someone changes PC.
+let account = null, favTimer = 0;
+const configs = {};
+function drawAccount() {
+  const b = $('#acct'); b.hidden = !account && !S.discordLogin; b.textContent = account ? account.name : 'Sign in';
+}
+async function signedIn(v, fresh) {
+  account = v?.account || null; me = v?.poster || null;
+  for (const k of Object.keys(configs)) delete configs[k];
+  drawAccount();
+  if (view !== 'suggestion' && view !== 'issue') draw(true);
+  if (!account) return;
+  // A new sign-in joins both lists. After that the account's list wins, unless this PC has changes that were not sent yet.
+  const r = await hub.favorites();
+  if (r.error) return;
+  const mine = favList(), both = fresh ? [...new Set([...r.v, ...mine])] : store('favs-unsent') ? mine : r.v;
+  setFavs(both); drawMine(); if (view === 'games') draw(true);
+  if (JSON.stringify([...both].sort()) !== JSON.stringify([...r.v].sort())) sendFavs();
+}
+async function sendFavs() { const r = await hub.saveFavorites(favList()); store('favs-unsent', !!r.error); }
+globalThis.onFavs = () => { if (!account) return; store('favs-unsent', true); clearTimeout(favTimer); favTimer = setTimeout(sendFavs, 800); };
+function accountView() {
+  if (!account) return [h('div', { class: 'head' }, h('h1', {}, 'Sign in')), h('div', { class: 'panel stack copy' },
+    h('p', {}, 'Sign in to save your menu configs and favorites, and get them back on any PC. You can use everything else without an account.'),
+    h('div', { class: 'row' }, h('button', { class: 'discord', onclick: async (e) => {
+      const b = e.target; b.disabled = true; b.textContent = 'Finish in your browser';
+      const r = await hub.discordSignIn(); b.disabled = false; b.textContent = 'Sign in with Discord';
+      if (r.error) return toast(r.error);
+      toast(`Signed in as ${r.v.account.name}.`); signedIn(r.v, true);
+    } }, 'Sign in with Discord'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep')),
+    h('p', { class: 'dim' }, 'Discord opens in your browser. We never see your Discord password.'))];
+  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, account.name), h('p', { class: 'dim' }, 'Your favorites and saved configs follow this account. Save a config from any game\'s page.'))),
+    h('div', { class: 'row' }, h('button', { onclick: async () => { await hub.signOut(); signedIn(null); toast('Signed out.'); } }, 'Sign out'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep'),
+      h('button', { onclick: async () => { if (!await ask('Delete your Liberty Hub account? Your saved configs and synced favorites are erased and can\'t be brought back.')) return; const r = await hub.deleteAccount(); if (r.error) return toast(r.error); signedIn(null); toast('Your account was deleted.'); } }, 'Delete account'))];
+}
+function configsBox(g) {
+  if (!g.settingsFolder || (!account && !S.discordLogin)) return null;
+  const head = h('h2', {}, 'Your configs');
+  if (!account) return h('div', {}, head, h('p', { class: 'dim' }, 'Sign in to save this menu\'s switches, sliders and keybinds.'), h('button', { class: 'small', style: 'margin-top:8px', onclick: () => show('account') }, 'Sign in'));
+  const list = h('div'), name = h('input', { class: 'field', maxlength: 40, placeholder: 'Config name', 'aria-label': 'Config name' });
+  const fill = () => { const c = configs[g.id]; list.replaceChildren(...(!c ? [h('p', { class: 'dim' }, 'Loading')] : c.error ? [h('p', { class: 'dim' }, c.error)] : c.length ? c.map((x) => h('div', { class: 'cfg' }, h('span', {}, x.name, h('small', {}, `Saved ${ago(x.updated_at)}`)),
+    h('button', { class: 'small', onclick: async () => { if (!await ask(`Load "${x.name}"? It replaces the menu's current settings.`)) return; const r = await hub.loadConfig(g.id, x.id); toast(r.error || `"${x.name}" is loaded. Open the menu to use it.`); } }, 'Load'),
+    h('button', { class: 'small', onclick: async () => { if (!await ask(`Delete "${x.name}"?`)) return; const r = await hub.deleteConfig(x.id); if (r.error) return toast(r.error); get(); } }, 'Delete'))) : [h('p', { class: 'dim' }, 'Nothing saved yet.')])); };
+  const get = async () => { const r = await hub.configs(g.id); configs[g.id] = r.error ? { error: r.error } : r.v; fill(); };
+  const save = h('form', { class: 'plain', onsubmit: async (e) => {
+    e.preventDefault(); const n = name.value.trim(), old = Array.isArray(configs[g.id]) && configs[g.id].some((x) => x.name === n);
+    if (old && !await ask(`Replace "${n}" with the menu's current settings?`)) return;
+    const r = await hub.saveConfig(g.id, n); if (r.error) return toast(r.error);
+    name.value = ''; toast(`"${n}" is saved.`); get();
+  } }, h('div', { class: 'save' }, name, h('button', { class: 'small' }, 'Save current settings')));
+  fill(); if (!configs[g.id] || configs[g.id].error) get();
+  return h('div', {}, head, h('p', { class: 'dim' }, `Saves the switches, sliders and keybinds in ${g.menuName}. It does not save your game.`), save, list);
+}
 
 const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup guide')), h('ol', { class: 'steps copy' }, [
   ['Install the game', 'Liberty Hub works with games you own on Steam. Install the game there first.'],
@@ -214,7 +269,7 @@ h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, [
 function draw(keep) {
   const top = main.scrollTop, g = open && S.games.find((x) => x.id === open);
   document.querySelectorAll('nav [data-v]').forEach((b) => b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  main.replaceChildren(...(view === 'games' ? (g ? gameView(g) : gamesView()) : view === 'guide' ? guideView() : view === 'news' ? newsView() : communityView(view)).filter(Boolean));
+  main.replaceChildren(...(view === 'games' ? (g ? gameView(g) : gamesView()) : view === 'guide' ? guideView() : view === 'news' ? newsView() : view === 'account' ? accountView() : communityView(view)).filter(Boolean));
   if (keep) main.scrollTop = top;
   if (KIND[view]) { drawList(view); poll(view); }
   if (view === 'news') { drawNews(); pollNews(); }
@@ -232,4 +287,4 @@ setInterval(() => { if (!document.hidden) sync(true); }, 600000);
 addEventListener('blur', () => document.body.classList.add('away'));
 addEventListener('focus', () => document.body.classList.remove('away'));
 draw();
-sync(true).then(async () => { checkNews(); const r = await hub.me(); if (r.v) { me = r.v; if (view === 'news') draw(true); } });
+sync(true).then(async () => { checkNews(); const r = await hub.me(); if (r.v) signedIn(r.v); });

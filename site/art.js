@@ -12,6 +12,9 @@
   const KEY = 'liberty-favorites';
   let favs = new Set();
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) favs = new Set(v.filter((x) => typeof x === 'string')); } catch {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify([...favs])); } catch {} };
+  globalThis.favList = () => [...favs];
+  globalThis.setFavs = (ids) => { favs = new Set(ids); keep(); };
   globalThis.isFav = (id) => favs.has(id);
   globalThis.favStar = (g, changed) => {
     const b = document.createElement('button');
@@ -21,8 +24,7 @@
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       favs.has(g.id) ? favs.delete(g.id) : favs.add(g.id);
-      try { localStorage.setItem(KEY, JSON.stringify([...favs])); } catch {}
-      show(); changed?.();
+      keep(); show(); changed?.(); globalThis.onFavs?.();
     });
     show(); return b;
   };
