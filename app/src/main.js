@@ -134,9 +134,9 @@ async function whoami() {
   const t = await token();
   poster = null;
   if (!t) return { account: null, poster: null };
-  const [name, p] = await Promise.all([core.accountName(hub, t, fetchFn), core.rpc(hub, 'my_poster', {}, fetchFn, t).catch((e) => { if (e.status === 404) return null; throw e; })]);
+  const [account, p] = await Promise.all([core.getAccount(hub, t, fetchFn), core.rpc(hub, 'my_poster', {}, fetchFn, t).catch((e) => { if (e.status === 404) return null; throw e; })]);
   poster = p;
-  return { account: { name }, poster: p };
+  return { account, poster: p };
 }
 async function asPoster(name, body) {
   const t = await token();
@@ -193,6 +193,7 @@ async function asUser(fn) {
   if (!t) throw new Error('Sign in first.');
   return fn(t);
 }
+handle('setName', (name) => asUser((t) => core.setName(hub, t, name, fetchFn)));
 handle('deleteAccount', () => asUser(async (t) => { await core.rpc(hub, 'delete_account', {}, fetchFn, t); await keepLogin(null); poster = null; }));
 handle('favorites', () => asUser(async (t) => (await core.callApi(hub, '/rest/v1/favorites?select=games', fetchFn, { token: t }))?.[0]?.games || []));
 handle('saveFavorites', (ids) => asUser((t) => core.rpc(hub, 'save_favorites', { p_games: (Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string').slice(0, 200) }, fetchFn, t)));

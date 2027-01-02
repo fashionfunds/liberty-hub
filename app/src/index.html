@@ -23,5 +23,6 @@
 <div id="toast" role="status"></div>
 <dialog id="ask"><p></p><div class="row"><button value="no">Cancel</button><button value="yes" class="main">Continue</button></div></dialog>
 <dialog id="login"><form method="dialog"><h2>Team sign in</h2><p class="dim">Only for people who post announcements. You don't need an account to use the hub.</p><label>Email<input class="field" id="email" type="email" autocomplete="username"></label><label>Password<input class="field" id="password" type="password" autocomplete="current-password"></label><p id="loginmsg" role="alert"></p><div class="row"><button type="button" id="nologin">Cancel</button><button type="submit" class="main" id="dologin">Sign in</button></div></form></dialog>
+<dialog id="named"><form method="dialog"><h2>Choose your display name</h2><p class="dim">This is the name you see in the hub. Your email stays private.</p><label>Display name<input class="field" id="dname" maxlength="24" autocomplete="off" spellcheck="false"></label><p id="namemsg" role="alert"></p><div class="row"><button type="button" id="noname">Sign out</button><button type="submit" class="main" id="doname">Save name</button></div></form></dialog>
 <script src="shared/art.js"></script><script src="ui.js"></script>
 </body></html>

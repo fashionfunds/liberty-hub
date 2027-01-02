@@ -207,7 +207,7 @@ $('#login form').addEventListener('submit', async (e) => {
 let account = null, favTimer = 0;
 const configs = {};
 function drawAccount() {
-  const b = $('#acct'); b.hidden = !account && !S.discordLogin; b.textContent = account ? account.name : 'Sign in';
+  const b = $('#acct'); b.hidden = !account && !S.discordLogin; b.textContent = account ? account.name || 'Choose a name' : 'Sign in';
 }
 async function signedIn(v, fresh) {
   account = v?.account || null; me = v?.poster || null;
@@ -215,6 +215,8 @@ async function signedIn(v, fresh) {
   drawAccount();
   if (view !== 'suggestion' && view !== 'issue') draw(true);
   if (!account) return;
+  if (!account.name) askName(true);
+  if (!S.discordLogin) return;   // syncing starts when accounts launch
   // A new sign-in joins both lists. After that the account's list wins, unless this PC has changes that were not sent yet.
   const r = await hub.favorites();
   if (r.error) return;
@@ -222,8 +224,29 @@ async function signedIn(v, fresh) {
   setFavs(both); drawMine(); if (view === 'games') draw(true);
   if (JSON.stringify([...both].sort()) !== JSON.stringify([...r.v].sort())) sendFavs();
 }
+// Everyone who signs in picks a name first. They can change it later from their account page.
+let mustName = false;
+function askName(must) {
+  mustName = must; const d = $('#named');
+  $('#dname').value = account.suggested; $('#namemsg').textContent = ''; $('#noname').textContent = must ? 'Sign out' : 'Cancel';
+  if (!d.open) d.showModal();
+  $('#dname').select();
+}
+$('#named').addEventListener('cancel', (e) => { if (mustName) e.preventDefault(); });
+$('#named').addEventListener('close', () => { if (mustName && account && !account.name) askName(true); });
+$('#noname').addEventListener('click', async () => {
+  const out = mustName; mustName = false; $('#named').close();
+  if (out) { await hub.signOut(); signedIn(null); }
+});
+$('#named form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const b = $('#doname'); b.disabled = true; $('#namemsg').textContent = '';
+  const r = await hub.setName($('#dname').value); b.disabled = false;
+  if (r.error) { $('#namemsg').textContent = r.error; return; }
+  account = r.v; mustName = false; $('#named').close(); drawAccount(); toast(`You are now ${account.name}.`);
+  if (view === 'account') draw(true);
+});
 async function sendFavs() { const r = await hub.saveFavorites(favList()); store('favs-unsent', !!r.error); }
-globalThis.onFavs = () => { if (!account) return; store('favs-unsent', true); clearTimeout(favTimer); favTimer = setTimeout(sendFavs, 800); };
+globalThis.onFavs = () => { if (!account || !S.discordLogin) return; store('favs-unsent', true); clearTimeout(favTimer); favTimer = setTimeout(sendFavs, 800); };
 function accountView() {
   if (!account) return [h('div', { class: 'head' }, h('h1', {}, 'Sign in')), h('div', { class: 'panel stack copy' },
     h('p', {}, 'Sign in to save your menu configs and favorites, and get them back on any PC. You can use everything else without an account.'),
@@ -231,15 +254,15 @@ function accountView() {
       const b = e.target; b.disabled = true; b.textContent = 'Finish in your browser';
       const r = await hub.discordSignIn(); b.disabled = false; b.textContent = 'Sign in with Discord';
       if (r.error) return toast(r.error);
-      toast(`Signed in as ${r.v.account.name}.`); signedIn(r.v, true);
+      if (r.v.account.name) toast(`Signed in as ${r.v.account.name}.`); signedIn(r.v, true);
     } }, 'Sign in with Discord'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep')),
     h('p', { class: 'dim' }, 'Discord opens in your browser. We never see your Discord password.'))];
-  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, account.name), h('p', { class: 'dim' }, 'Your favorites and saved configs follow this account. Save a config from any game\'s page.'))),
-    h('div', { class: 'row' }, h('button', { onclick: async () => { await hub.signOut(); signedIn(null); toast('Signed out.'); } }, 'Sign out'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep'),
-      h('button', { onclick: async () => { if (!await ask('Delete your Liberty Hub account? Your saved configs and synced favorites are erased and can\'t be brought back.')) return; const r = await hub.deleteAccount(); if (r.error) return toast(r.error); signedIn(null); toast('Your account was deleted.'); } }, 'Delete account'))];
+  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, account.name || 'Your account'), h('p', { class: 'dim' }, S.discordLogin ? 'Your favorites and saved configs follow this account. Save a config from any game\'s page.' : 'You are signed in.'))),
+    h('div', { class: 'row' }, h('button', { onclick: () => askName(!account.name) }, 'Change display name'), h('button', { onclick: async () => { await hub.signOut(); signedIn(null); toast('Signed out.'); } }, 'Sign out'), h('button', { onclick: () => act('link', 'privacy') }, 'What we keep'),
+      S.discordLogin && h('button', { onclick: async () => { if (!await ask('Delete your Liberty Hub account? Your saved configs and synced favorites are erased and can\'t be brought back.')) return; const r = await hub.deleteAccount(); if (r.error) return toast(r.error); signedIn(null); toast('Your account was deleted.'); } }, 'Delete account'))];
 }
 function configsBox(g) {
-  if (!g.settingsFolder || (!account && !S.discordLogin)) return null;
+  if (!g.settingsFolder || !S.discordLogin) return null;
   const head = h('h2', {}, 'Your configs');
   if (!account) return h('div', {}, head, h('p', { class: 'dim' }, 'Sign in to save this menu\'s switches, sliders and keybinds.'), h('button', { class: 'small', style: 'margin-top:8px', onclick: () => show('account') }, 'Sign in'));
   const list = h('div'), name = h('input', { class: 'field', maxlength: 40, placeholder: 'Config name', 'aria-label': 'Config name' });

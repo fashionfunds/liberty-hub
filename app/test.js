@@ -150,3 +150,11 @@ test('settings files are cleaned', () => {
   A.equal(c.cleanSettings('god=1\r\nbind=god=112\nbad line\n\u0007=1\nmem=spot|3.5\n'), 'god=1\nbind=god=112\nmem=spot|3.5\n');
   A.equal(c.cleanSettings(''), ''); A.equal(c.cleanCatalog({ games: [{ id: 'a', name: 'A', steamAppId: 1, settingsFolder: '../Windows' }] })[0].settingsFolder, '');
 });
+
+test('display names', () => {
+  A.equal(c.checkName('  Night   Owl '), 'Night Owl'); A.equal(c.checkName('Zoë 47'), 'Zoë 47');
+  for (const bad of ['', 'a', 'x'.repeat(25), '---', 'me@mail.com', '\u200b\u200b\u200b']) A.throws(() => c.checkName(bad));
+  A.deepEqual(c.accountFrom({ email: 'me@x.y', user_metadata: { name: 'me@x.y' } }), { name: '', suggested: '' });
+  A.deepEqual(c.accountFrom({ user_metadata: { display_name: 'Owl', full_name: 'Other' } }), { name: 'Owl', suggested: 'Owl' });
+  A.deepEqual(c.accountFrom({ user_metadata: { full_name: 'Other' } }), { name: '', suggested: 'Other' });
+});

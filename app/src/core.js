@@ -217,10 +217,22 @@ function startPkce(hub, redirect) {
   return { verifier, url: `${hub.supabaseUrl}/auth/v1/authorize?${q}` };
 }
 const finishPkce = async (hub, code, verifier, fetchFn) => session(await callApi(hub, '/auth/v1/token?grant_type=pkce', fetchFn, { body: { auth_code: code, code_verifier: verifier } }));
-async function accountName(hub, token, fetchFn) {
-  const u = await callApi(hub, '/auth/v1/user', fetchFn, { token }), m = u?.user_metadata || {};
-  return text(m.custom_claims?.global_name || m.full_name || m.name || u?.email || 'Signed in', 60);
+// The display name a person picked. The email is never used as a name.
+const cleanName = (v) => String(v || '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim();
+function checkName(v) {
+  const n = cleanName(v), size = [...n].length;
+  if (size < 2 || size > 24) throw new Error('Use 2 to 24 characters.');
+  if (!/[\p{L}\p{N}]/u.test(n)) throw new Error('Use at least one letter or number.');
+  if (n.includes('@')) throw new Error('Pick a name without @, so your email stays private.');
+  return n;
 }
+function accountFrom(u) {
+  const m = u?.user_metadata || {}, good = (v) => { try { return checkName(v); } catch { return ''; } };
+  const name = good(m.display_name);
+  return { name, suggested: name || good(m.custom_claims?.global_name) || good(m.full_name) };
+}
+const getAccount = async (hub, token, fetchFn) => accountFrom(await callApi(hub, '/auth/v1/user', fetchFn, { token }));
+const setName = async (hub, token, name, fetchFn) => accountFrom(await callApi(hub, '/auth/v1/user', fetchFn, { token, method: 'PUT', body: { data: { display_name: checkName(name) } } }));
 // Menu settings are short "name=value" lines. Anything else is dropped.
 function cleanSettings(raw) {
   const out = String(raw || '').slice(0, 32768).split(/\r?\n/).filter((l) => /^[a-zA-Z_][^\u0000-\u001f\u007f]{0,299}$/.test(l) && l.includes('=')).slice(0, 1000).join('\n');
@@ -229,4 +241,4 @@ function cleanSettings(raw) {
 const renew = async (hub, refresh, fetchFn) => session(await callApi(hub, '/auth/v1/token?grant_type=refresh_token', fetchFn, { body: { refresh_token: refresh } }));
 const rpc = (hub, name, body, fetchFn, token) => callApi(hub, `/rest/v1/rpc/${name}`, fetchFn, { body, token });
 
-module.exports = { callApi, startPkce, finishPkce, accountName, cleanSettings, listAnnouncements, latestAnnouncement, signIn, renew, rpc, cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };
+module.exports = { callApi, startPkce, finishPkce, checkName, accountFrom, getAccount, setName, cleanSettings, listAnnouncements, latestAnnouncement, signIn, renew, rpc, cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };
