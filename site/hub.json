@@ -7,5 +7,5 @@
   "supabaseUrl": "https://dqvorckbovplbmykalls.supabase.co",
   "supabaseKey": "sb_publishable_rleSpqfsJMMLgumfCGuuVQ_pGFjNqKw",
   "discordLogin": false,
-  "accounts": false
+  "accounts": true
 }
