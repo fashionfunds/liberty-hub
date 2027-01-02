@@ -342,5 +342,8 @@ setInterval(() => { if (!document.hidden) sync(true); }, 600000);
 // The glow rests while another window, such as a game, is in front.
 addEventListener('blur', () => document.body.classList.add('away'));
 addEventListener('focus', () => document.body.classList.remove('away'));
-draw();
-sync(true).then(async () => { checkNews(); const r = await hub.me(); if (r.v) signedIn(r.v); else if (r.error) skipped = true; });
+// Starts once every script is in, so signing in never runs before the chat and Customize code is there.
+addEventListener('DOMContentLoaded', () => {
+  draw();
+  sync(true).then(async () => { checkNews(); const r = await hub.me(); if (r.v) signedIn(r.v); else if (r.error) skipped = true; });
+});

@@ -7,7 +7,9 @@
     bg: fill(r?.bg), accent: fill(r?.accent), hover: fill(r?.hover), blob: fill(r?.blob), glow: r?.glow !== false,
     mark: fill(r?.mark), flame: fill(r?.flame), made: fill(r?.made), markOn: r?.markOn !== false, logo: r?.logo === true,
     strength: num(r?.strength, 2, 60, 8), height: num(r?.height, 200, 620, 400), place: pick(r?.place, ['left', 'center', 'right'], 'right'),
-    size: pick(r?.size, ['small', 'normal', 'large'], 'normal'), corners: pick(r?.corners, ['sharp', 'normal', 'round'], 'normal'), mine: r?.mine !== false
+    size: pick(r?.size, ['small', 'normal', 'large'], 'normal'), corners: pick(r?.corners, ['sharp', 'normal', 'round'], 'normal'), mine: r?.mine !== false,
+    storm: r?.storm !== false, bolt: fill(r?.bolt), stormStyle: pick(r?.stormStyle, ['both', 'slash', 'bolt'], 'both'), stormPower: num(r?.stormPower, 5, 100, 50), stormBlur: num(r?.stormBlur, 0, 14, 3),
+    stormRate: pick(r?.stormRate, ['rare', 'normal', 'often'], 'normal'), stormSize: pick(r?.stormSize, ['small', 'normal', 'large'], 'normal'), stormSpeed: pick(r?.stormSpeed, ['slow', 'normal', 'fast'], 'normal')
   });
   let look; try { look = clean(JSON.parse(localStorage.getItem(KEY))); } catch { look = clean(null); }
   let now = T.themeVars(look), used = [], bar = '';
@@ -47,6 +49,8 @@
     get: () => look, normal: () => clean(null),
     set(change) { look = clean({ ...look, ...change }); apply(); clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(look)); } catch {} }, 150); },
     surface: () => now.surface,
+    // The lightning's colors. Without a choice it follows the theme, lighter on dark ones so it reads as light.
+    storm() { if (look.bolt) return T.stops(look.bolt); const a = T.stops(look.accent || '#63b9f0'); return now.text === '#ffffff' ? a.map((c) => T.mix(c, '#ffffff', 0.5)) : a; },
     start() {
       document.querySelector('.mark').innerHTML = DRAWINGS.mark;
       document.querySelectorAll('.logo').forEach((e, i) => { e.innerHTML = i ? DRAWINGS.logo2 : DRAWINGS.logo; });

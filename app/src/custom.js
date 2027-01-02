@@ -66,13 +66,22 @@ const PARTS = {
     box('Torch flame', null, fillOpt('flame', 'Flame', { start: '#ff3b24' })),
     box('"Made by Liberty" text', null, fillOpt('made', 'Made by Liberty text', { start: '#c5ccd2' }))],
   more: () => [
-    box('Size and shape', null, choice('Text size', 'size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]), choice('Corners', 'corners', [['sharp', 'Square'], ['normal', 'Rounded'], ['round', 'Extra round']]), tickOpt('Show My Games on the right', 'mine')),
+    box('Size and shape', null, choice('Text size', 'size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]), choice('Corners', 'corners', [['sharp', 'Square'], ['normal', 'Rounded'], ['round', 'Extra round']]), tickOpt('Show My Games on the right', 'mine'))],
+  fx: () => {
+    const storm = (c) => { afterLook(); Storm.plan(); Storm.show(); return c; }, pickS = (text, key, list) => { const e = choice(text, key, list); e.addEventListener('change', storm); return e; }, slide = (text, key, lo, hi) => { const e = range(text, key, lo, hi); e.addEventListener('input', Storm.plan); e.addEventListener('change', storm); return e; };
+    const on = tickOpt('Show lightning and slashes', 'storm'); on.addEventListener('change', storm);
+    return [
+    h('section', { class: 'box' }, h('div', { class: 'boxtop' }, h('h2', {}, 'Lightning and slashes'), h('button', { class: 'small', onclick: () => (Look.get().storm ? Storm.show() : toast('Turn it on first.')) }, 'Show me one')), h('p', { class: 'dim' }, 'Soft flashes of light from different spots behind the app. They rest while you play.'),
+      on, pickS('Style', 'stormStyle', [['both', 'Lightning and slashes'], ['slash', 'Slashes only'], ['bolt', 'Lightning only']]), slide('How bright', 'stormPower', 5, 100), slide('Blur', 'stormBlur', 0, 14),
+      pickS('How often', 'stormRate', [['rare', 'Now and then'], ['normal', 'Normal'], ['often', 'Often']]), pickS('Size', 'stormSize', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]), pickS('Speed', 'stormSpeed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])),
+    box('Lightning color', 'Follows your theme until you pick one', fillPicker('Lightning', Look.get().bolt, (v) => { Look.set({ bolt: v }); Storm.show(); }, { start: '#b1dcf8' })),
     box('Moving glow', 'The soft light behind everything', tickOpt('Show the moving glow', 'glow'), fillOpt('blob', 'Moving glow', { solidOnly: true, start: '#ffffff' })),
-    box('Glow when you point at something', null, fillOpt('hover', 'Hover glow', { solidOnly: true, start: '#ffffff' }))]
+    box('Glow when you point at something', null, fillOpt('hover', 'Hover glow', { solidOnly: true, start: '#ffffff' }))];
+  }
 };
 function customView() {
   return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Customize'), h('p', { class: 'dim' }, part === 'name' ? 'Choose how your name looks to everyone.' : 'Only you see these changes. They stay on this PC.')),
-    h('button', { class: 'small', onclick: async () => { if (!await ask('Go back to the normal Liberty look? Your name color stays as it is.')) return; Look.set(Look.normal()); drawAccount(); draw(); toast('Back to the normal look.'); } }, 'Reset look')),
-  h('div', { class: 'tabs', style: 'width:fit-content;margin-bottom:14px;flex-wrap:wrap' }, [['theme', 'Theme'], ['name', 'Name color'], ['mark', 'Watermark'], ['more', 'More']].map(([k, t]) => h('button', { 'aria-pressed': String(part === k), onclick: () => { part = k; draw(); main.scrollTop = 0; } }, t))),
+    h('button', { class: 'small', onclick: async () => { if (!await ask('Go back to the normal Liberty look? Your name color stays as it is.')) return; Look.set(Look.normal()); Storm.plan(); drawAccount(); draw(); toast('Back to the normal look.'); } }, 'Reset look')),
+  h('div', { class: 'tabs', style: 'width:fit-content;margin-bottom:14px;flex-wrap:wrap' }, [['theme', 'Theme'], ['name', 'Name color'], ['mark', 'Watermark'], ['fx', 'Effects'], ['more', 'More']].map(([k, t]) => h('button', { 'aria-pressed': String(part === k), onclick: () => { part = k; draw(); main.scrollTop = 0; } }, t))),
   ...PARTS[part]()];
 }
