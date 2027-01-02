@@ -60,8 +60,8 @@ function drawLog(jump) {
   box.replaceChildren(...(all.length ? all.map((m) => {
     const first = !last || last.name !== m.name || new Date(m.at) - new Date(last.at) > 300000; last = m;
     const may = m.mine || talk.role === 'owner' || (talk.role === 'mod' && m.role !== 'owner');
-    return h('div', { class: 'msg' + (first ? ' first' : '') }, first && h('div', { class: 'by' }, nameTag(m.name, m.style), (m.role === 'owner' || m.role === 'mod') && h('span', { class: 'role ' + m.role }, m.role === 'owner' ? 'Owner' : 'Mod'), h('time', {}, clock(m.at))),
-      h('p', { class: emojiOnly(m.body) ? 'big' : '' }, m.body), may && h('button', { class: 'small do', 'aria-label': `Options for message from ${m.name}`, onclick: () => onMessage(m) }, talk.role === 'owner' && !m.mine ? 'Options' : 'Remove'));
+    return h('div', { class: 'msg' + (first ? ' first' : '') + (m.mine ? ' me' : '') }, first && h('div', { class: 'by' }, nameTag(m.name, m.style), (m.role === 'owner' || m.role === 'mod') && h('span', { class: 'role ' + m.role }, m.role === 'owner' ? 'Owner' : 'Mod'), h('time', {}, clock(m.at))),
+      h('div', { class: 'says' }, h('p', { class: emojiOnly(m.body) ? 'big' : 'bub', title: clock(m.at) }, m.body), may && h('button', { class: 'small do', 'aria-label': `Options for message from ${m.name}`, onclick: () => onMessage(m) }, talk.role === 'owner' && !m.mine ? 'Options' : 'Remove')));
   }) : [h('div', { class: 'empty' }, 'No messages yet. Say hello.')]));
   if (jump || low) { box.scrollTop = box.scrollHeight; $('#newer').hidden = true; } else if (talk.fresh) $('#newer').hidden = false;
   talk.fresh = false;
