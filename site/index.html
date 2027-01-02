@@ -95,11 +95,13 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 
 <section id="games"><div class="wrap page">
 <style>
-.tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.more{margin-top:16px;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--line);background:#3a3e44;color:#fff;font:600 16px Text,sans-serif;cursor:pointer;transition:box-shadow .18s}.more:hover,.more:focus-visible{box-shadow:var(--glow);outline:0}.tile ul:not([hidden]){animation:unfold .35s ease-out}@keyframes unfold{from{opacity:0;transform:translateY(-8px)}}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:#a9dcfb;font-weight:600}
+.tiles{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:24px;margin-top:34px}.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden}.tile .art{aspect-ratio:460/215}.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}.tile .t{padding:20px 22px 24px}.tile p{margin-top:8px;color:var(--dim);font-size:16px}.star{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#22252ac7;cursor:pointer;transition:box-shadow .18s}.star svg{width:24px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:round;transition:fill .15s,stroke .15s,transform .15s}.star[aria-pressed=true] svg{fill:#ff3b24;stroke:#ff3b24;filter:drop-shadow(0 0 5px #ff3b2499)}.star:active svg{transform:scale(.82)}.star:hover,.star:focus-visible{box-shadow:var(--glow);outline:0}.tile{position:relative}.tile>.star{position:absolute;top:12px;right:12px}
+.seek{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}.seek .find{margin:0}.pick{display:flex;padding:4px;border-radius:25px;border:1px solid var(--line);background:var(--card)}.pick button{min-height:40px;padding:0 18px;border:0;border-radius:20px;background:none;color:#fff;font:600 16px Text,sans-serif;cursor:pointer;transition:box-shadow .18s}.pick [aria-pressed=true]{background:#fff;color:#1d2024}.pick button:hover,.pick button:focus-visible{box-shadow:var(--glow);outline:0}
+.more{margin-top:16px;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--line);background:#3a3e44;color:#fff;font:600 16px Text,sans-serif;cursor:pointer;transition:box-shadow .18s}.more:hover,.more:focus-visible{box-shadow:var(--glow);outline:0}.tile ul:not([hidden]){animation:unfold .35s ease-out}@keyframes unfold{from{opacity:0;transform:translateY(-8px)}}.tile ul{margin:14px 0 0;padding-left:20px;font-size:16px}.tile li+li{margin-top:5px}.tile .st{color:#a9dcfb;font-weight:600}
 .find{width:min(100%,380px);height:50px;margin-top:24px;border-radius:25px;border:1px solid var(--line);background:var(--card);color:#fff;font:16px Text,sans-serif;padding:0 20px;outline:0}.find::placeholder{color:#c5ccd2;opacity:1}.find:hover,.find:focus{box-shadow:var(--glow)}
 </style>
 <h2 class="big">Our games</h2><p class="dim">Every game we offer a menu for. You need to own the game on Steam.</p>
-<input class="find" id="find" type="search" placeholder="Search our games" aria-label="Search our games">
+<div class="seek"><input class="find" id="find" type="search" placeholder="Search our games" aria-label="Search our games"><div class="pick" id="pick"><button type="button" aria-pressed="true">All games</button><button type="button" aria-pressed="false">Favorites</button></div></div>
 <div class="tiles" id="tiles"></div>
 </div></section>
 
@@ -158,18 +160,19 @@ nav{display:flex;gap:4px;overflow-x:auto;padding:6px;margin:-2px -6px;scrollbar-
 </main>
 <style>footer{border-top:1px solid #555c65;padding:28px 0;color:var(--dim);font-size:15px}footer .wrap{display:flex;justify-content:space-between;gap:8px 30px;flex-wrap:wrap}</style>
 <footer><div class="wrap"><p>Made by Liberty <a href="menus/credits.txt" style="color:inherit;margin-left:14px">Credits and licenses</a></p><p>Liberty Hub is not connected to the Games Developers.</p></div></footer>
-<script src="art.js"></script>
+<script src="art.js?v=2"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let games = null, hub = {};
+let onlyFavs = false;
 const opened = new Set();   // cards whose feature list is open
 const https = (u) => { try { return new URL(u).protocol === 'https:' ? u : ''; } catch { return ''; } };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
 function tiles() {
   const q = $('#find').value.trim().toLowerCase(), box = $('#tiles');
   if (!games) return box.replaceChildren(el('p', 'dim', 'The game list did not load. Refresh the page to try again.'));
-  const list = games.filter((g) => `${g.name} ${g.menuName}`.toLowerCase().includes(q));
+  const list = games.filter((g) => `${g.name} ${g.menuName}`.toLowerCase().includes(q) && (!onlyFavs || isFav(g.id)));
   box.replaceChildren(...(list.length ? list.map((g) => {
     const t = el('article', 'tile'), a = el('div', 'art'), d = el('div', 't');
     fillArt(a, g);
@@ -182,8 +185,8 @@ function tiles() {
       b.addEventListener('click', () => { set(u.hidden); onScroll(); });
       set(opened.has(g.id)); d.append(b, u);
     }
-    t.append(a, d); return t;
-  }) : [el('p', 'dim', 'No game matches that. You can suggest it in the app.')]));
+    t.append(a, d, favStar(g, () => { if (onlyFavs) tiles(); })); return t;
+  }) : [el('p', 'dim', onlyFavs && !q ? 'No favorites yet. Press the star on a game to add it here.' : onlyFavs ? 'None of your favorites match that.' : 'No game matches that. You can suggest it in the app.')]));
 }
 function links() {
   const dl = https(hub.downloadUrl), dc = https(hub.discordUrl);
@@ -194,6 +197,7 @@ function links() {
 $('#dl').addEventListener('click', (e) => { if (!https(hub.downloadUrl)) { e.preventDefault(); $('#dlinfo').textContent = 'The download opens when Liberty Hub launches.'; } });
 $('#discord').addEventListener('click', (e) => { if (!https(hub.discordUrl)) { e.preventDefault(); $('#dcinfo').textContent = 'Our Discord link is being added soon.'; } });
 $('#find').addEventListener('input', tiles);
+$('#pick').addEventListener('click', (e) => { const all = [...$('#pick').children], i = all.indexOf(e.target); if (i < 0) return; onlyFavs = i === 1; all.forEach((b, n) => b.setAttribute('aria-pressed', n === i)); tiles(); onScroll(); });
 
 // Tabs light up for the section on screen.
 const tabs = [...document.querySelectorAll('nav a')], spots = tabs.map((a) => $(a.hash));

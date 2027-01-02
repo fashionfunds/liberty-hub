@@ -20,7 +20,7 @@ const game = () => data.games.find((g) => g.id === id) || die(`No game with the 
 
 if (cmd === 'add') {
   if (data.games.some((g) => g.id === id)) die('That id is already used.');
-  data.games.push({ id, name: a[1], menuName: a[2] || '', steamAppId: Number(a[0]), art: '', image: '', tagline: '', summary: '', features: [], offlineOnly: offline, menu: null });
+  data.games.push({ id, name: a[1], menuName: a[2] || '', steamAppId: Number(a[0]), art: '', image: '', genres: [], tagline: '', summary: '', features: [], offlineOnly: offline, menu: null });
 } else if (cmd === 'remove') {
   game();
   data.games = data.games.filter((g) => g.id !== id);

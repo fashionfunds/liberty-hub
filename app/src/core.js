@@ -37,7 +37,7 @@ function cleanCatalog(raw, { baseUrl = '', allowHttp = false } = {}) {
     games.push({
       id: g.id, name: text(g.name, 80), menuName: text(g.menuName, 80) || `${text(g.name, 70)} menu`, steamAppId: g.steamAppId,
       art: text(g.art, 30), image, summary: text(g.summary, 400),
-      features: lines(g.features, 30, 160), howTo: lines(g.howTo, 10, 240),
+      features: lines(g.features, 30, 160), howTo: lines(g.howTo, 10, 240), genres: lines(g.genres, 4, 30),
       offlineOnly: g.offlineOnly === true, menu
     });
   }

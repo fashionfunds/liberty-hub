@@ -7,6 +7,10 @@
       "steamAppId": 1708850,
       "art": "coast",
       "image": "",
+      "genres": [
+        "Adventure",
+        "Simulation"
+      ],
       "tagline": "Works solo and in co-op with friends.",
       "summary": "Liberty DDS2 is our menu for Drug Dealer Simulator 2. It works solo and in co-op with friends.",
       "features": [
@@ -44,6 +48,10 @@
       "steamAppId": 1245620,
       "art": "rings",
       "image": "",
+      "genres": [
+        "Action",
+        "RPG"
+      ],
       "tagline": "Offline play only. Starts the game for you.",
       "summary": "Liberty Ring is our menu for Elden Ring. It starts the game offline for you, and it is for offline play only.",
       "features": [
@@ -78,6 +86,10 @@
       "steamAppId": 2622380,
       "art": "rings",
       "image": "",
+      "genres": [
+        "Action",
+        "RPG"
+      ],
       "tagline": "Solo, offline play only. Starts the game for you.",
       "summary": "Liberty Nightreign is our menu for Elden Ring Nightreign. It starts the game offline for you, and it is for solo, offline play only.",
       "features": [
@@ -111,6 +123,9 @@
       "steamAppId": 1659040,
       "art": "",
       "image": "https://cdn.cloudflare.steamstatic.com/steam/apps/1659040/header.jpg",
+      "genres": [
+        "Action"
+      ],
       "tagline": "Works in missions and in Freelancer.",
       "summary": "Liberty Hitman is our menu for Hitman 3, now called Hitman World of Assassination. It works in missions and in Freelancer.",
       "features": [

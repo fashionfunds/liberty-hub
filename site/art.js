@@ -8,6 +8,24 @@
   };
   const fallback = `<rect width="400" height="225" fill="#0b2231"/><path d="M0 225L225 0h60L60 225zM130 225L355 0h20L150 225z" fill="#8fd3ff" opacity=".35"/>`;
   globalThis.gameArt = (name) => `<svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${Object.hasOwn(ART, name) ? ART[name] : fallback}</svg>`;
+  // Favorites are kept on this device. One star component for the site and the app.
+  const KEY = 'liberty-favorites';
+  let favs = new Set();
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) favs = new Set(v.filter((x) => typeof x === 'string')); } catch {}
+  globalThis.isFav = (id) => favs.has(id);
+  globalThis.favStar = (g, changed) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'star';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6L12 17l-5.4 2.9 1-6L3.200 9.600l6.1-.9z"/></svg>';
+    const show = () => { const on = favs.has(g.id); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `Favorite ${g.name}`); b.title = on ? 'Remove from favorites' : 'Add to favorites'; };
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      favs.has(g.id) ? favs.delete(g.id) : favs.add(g.id);
+      try { localStorage.setItem(KEY, JSON.stringify([...favs])); } catch {}
+      show(); changed?.();
+    });
+    show(); return b;
+  };
   // Real covers load from Steam's own servers. "image" in games.json replaces one.
   // If a cover can't load, the artwork above stays in its place.
   const steam = (id, file) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${Number(id)}/${file}`;

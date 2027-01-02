@@ -9,6 +9,7 @@ function h(tag, props = {}, ...kids) {
   e.append(...kids.flat().filter((k) => k != null && k !== false));
   return e;
 }
+let layout = 'grid'; try { if (localStorage.getItem('layout') === 'list') layout = 'list'; } catch {}
 let S = { games: [] }, view = 'games', open = '', filter = 'pc', loaded = false, toastT, seq = 0;
 const main = $('#main'), q = $('#q');
 
@@ -38,7 +39,7 @@ async function sync(full) {
 function show(v, id = '') { view = v; open = id; if (v !== 'games') q.value = ''; draw(); main.scrollTop = 0; }
 
 function drawMine() {
-  const mine = S.games.filter((g) => g.onPc);
+  const mine = S.games.filter((g) => g.onPc).sort((a, b) => isFav(b.id) - isFav(a.id));   // favorites first
   $('#mine').replaceChildren(...(mine.length ? mine.map((g) => h('button', { class: 'mine', onclick: () => show('games', g.id) }, art(g), h('span', {}, g.name, h('small', {}, status(g)))))
     : [h('p', { class: 'dim' }, S.steam ? 'Games we offer that are installed on this PC show up here.' : 'Steam was not found on this PC. Install it, then press Rescan.')]));
 }
@@ -51,13 +52,20 @@ function notices() {
 }
 function gamesView() {
   const term = q.value.trim().toLowerCase();
-  const list = S.games.filter((g) => term ? `${g.name} ${g.menuName}`.toLowerCase().includes(term) : filter === 'all' || g.onPc);
+  const list = S.games.filter((g) => term ? `${g.name} ${g.menuName}`.toLowerCase().includes(term) : filter === 'all' || (filter === 'fav' ? isFav(g.id) : g.onPc));
   const tab = (v, t) => h('button', { 'aria-pressed': String(filter === v), onclick: () => { filter = v; draw(); } }, t);
-  const body = list.length ? h('div', { class: 'grid' }, list.map((g) => h('button', { class: 'card' + (g.onPc ? '' : ' off'), onclick: () => show('games', g.id) }, art(g), h('div', { class: 't' }, h('h3', {}, g.name), h('p', {}, status(g))))))
+  const star = (g) => favStar(g, () => { drawMine(); if (filter === 'fav' && !q.value.trim()) draw(true); });
+  const go = (g) => () => show('games', g.id), off = (g) => (g.onPc ? '' : ' off');
+  const card = (g) => h('div', { class: 'item' }, h('button', { class: 'card' + off(g), onclick: go(g) }, art(g), h('div', { class: 't' }, h('h3', {}, g.name), h('p', {}, status(g)))), star(g));
+  const line = (g) => h('div', { class: 'item' }, h('button', { class: 'line' + off(g), onclick: go(g) }, art(g), h('b', {}, g.name), h('span', { class: 'genre' }, g.genres.join(', ')), h('span', {}, status(g))), star(g));
+  const pick = (v, name, icon) => { const b = h('button', { 'aria-pressed': String(layout === v), 'aria-label': name, title: name, onclick: () => { layout = v; try { localStorage.setItem('layout', v); } catch {} draw(true); } }); b.innerHTML = icon; return b; };
+  const views = h('div', { class: 'tabs view' }, pick('grid', 'Grid view', '<svg viewBox="0 0 18 18"><rect x="1" y="1" width="7" height="7" rx="2"/><rect x="10" y="1" width="7" height="7" rx="2"/><rect x="1" y="10" width="7" height="7" rx="2"/><rect x="10" y="10" width="7" height="7" rx="2"/></svg>'), pick('list', 'List view', '<svg viewBox="0 0 18 18"><rect x="1" y="2" width="16" height="6" rx="2"/><rect x="1" y="10" width="16" height="6" rx="2"/></svg>'));
+  const body = list.length ? h('div', { class: layout === 'list' ? 'list' : 'grid' }, list.map(layout === 'list' ? line : card))
     : !loaded ? h('div', { class: 'empty' }, 'Looking for your games')
     : term ? h('div', { class: 'empty' }, h('p', {}, `We don't have a game matching "${q.value.trim()}" yet.`), h('button', { onclick: () => show('suggestion') }, 'Suggest it'))
+    : filter === 'fav' ? h('div', { class: 'empty' }, h('p', {}, 'No favorites yet. Press the star on a game to add it here.'), h('button', { onclick: () => { filter = 'all'; draw(); } }, 'See all games'))
     : h('div', { class: 'empty' }, h('p', {}, 'None of our games are installed on this PC.'), h('button', { onclick: () => { filter = 'all'; draw(); } }, 'See all games'));
-  return [...notices(), h('div', { class: 'head' }, h('h1', {}, term ? 'Search results' : 'Games'), !term && h('div', { class: 'tabs' }, tab('pc', 'On this PC'), tab('all', 'All games'))), body];
+  return [...notices(), h('div', { class: 'head' }, h('h1', {}, term ? 'Search results' : 'Games'), h('div', { class: 'tools' }, !term && h('div', { class: 'tabs' }, tab('pc', 'On this PC'), tab('all', 'All games'), tab('fav', 'Favorites')), views)), body];
 }
 function gameView(g) {
   const b = [];
@@ -74,7 +82,7 @@ function gameView(g) {
     if (g.have) b.push(h('button', { onclick: async () => { if (await ask(`If you pressed Set up in ${g.menuName}, open it and press Remove there first, so nothing is left in your game folder. Remove the menu from this PC now?`)) act('remove', g.id, 'Menu removed.'); } }, 'Remove menu'));
   }
   return [h('button', { class: 'small', onclick: () => show('games') }, 'Back to games'), art(g, 'art hero'), h('div', { class: 'stack copy' },
-    h('div', {}, h('h1', {}, g.name), h('p', { class: 'dim' }, g.menuName + (g.have ? `, version ${g.have}` : g.menu ? `, version ${g.menu.version}` : ''))),
+    h('div', {}, h('div', { class: 'title' }, h('h1', {}, g.name), favStar(g, drawMine)), h('p', { class: 'dim' }, g.menuName + (g.have ? `, version ${g.have}` : g.menu ? `, version ${g.menu.version}` : ''))),
     h('div', { class: 'row' }, b), g.summary && h('p', {}, g.summary),
     !g.onPc && h('p', { class: 'dim' }, 'You need this game installed through Steam to use its menu.'),
     g.offlineOnly && h('p', { class: 'note' }, 'Offline play only. Never go online with this menu open.'),
