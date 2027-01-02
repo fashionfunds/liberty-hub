@@ -54,7 +54,7 @@ function drawLog(jump) {
   const say = $('.say'), off = talk.state !== 'on', low = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   for (const e of say.elements) e.disabled = off;
   const people = $('#manage'); if (people) people.hidden = talk.role !== 'owner';
-  const note = { loading: 'Loading', off: 'The chat is not switched on yet.', blocked: 'You were removed from the chat. If you think this is a mistake, tell us in Report an issue.', error: 'The chat could not be loaded. It will try again by itself.' }[talk.state];
+  const note = { loading: 'Loading', off: 'The chat is not switched on yet.', blocked: 'You were removed from the chat. If you think this is a mistake, tell us in Report an Issue.', error: 'The chat could not be loaded. It will try again by itself.' }[talk.state];
   if (note) return box.replaceChildren(h('div', { class: 'empty' }, note));
   const all = [...talk.list.values()]; let last = null;
   box.replaceChildren(...(all.length ? all.map((m) => {

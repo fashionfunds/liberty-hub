@@ -79,3 +79,4 @@ form.say{display:flex;gap:8px;background:none;border:0;padding:0;margin:10px 0 0
 .peek{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0}.peek div{border-radius:calc(12px*var(--r));padding:10px 14px;border:1px solid var(--line)}.peek small{display:block;opacity:.75;font-size:12px}
 .postas{display:grid;gap:6px;align-content:center;font-size:14px}form .postas label{display:flex;color:var(--text)}
 #storm{position:fixed;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}#storm[hidden]{display:none}.boxtop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.names{display:grid;line-height:1.15}.names small{font:400 12px/1.3 Text,sans-serif;color:var(--dim)}

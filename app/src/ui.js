@@ -35,6 +35,7 @@ async function sync(full) {
   if (r.error) return toast(r.error);
   S = r.v; loaded = true;
   drawMine(); drawAccount(); drawUpdate();
+  $('#ver').textContent = `Version ${S.version}`;
   if (view === 'games' || view === 'account') draw(true);
 }
 function show(v, id = '') { view = v; open = id; if (v !== 'games') q.value = ''; draw(); main.scrollTop = 0; }
@@ -98,7 +99,7 @@ function gameView(g) {
 
 const KIND = {
   suggestion: { title: 'Suggestions', intro: 'Ask for a game or a feature. Everyone can see this list.', label: 'Your suggestion', more: 'Details (optional)', send: 'Send suggestion', done: 'Suggestion sent.', none: 'No suggestions yet. Yours can be the first.' },
-  issue: { title: 'Report an issue', intro: 'Tell us what went wrong. Everyone can see this list, so check if it is already here.', label: 'What went wrong', more: 'What were you doing when it happened?', send: 'Send report', done: 'Report sent.', none: 'No issues reported.' }
+  issue: { title: 'Report an Issue', intro: 'Tell us what went wrong. Everyone can see this list, so check if it is already here.', label: 'What went wrong', more: 'What were you doing when it happened?', send: 'Send report', done: 'Report sent.', none: 'No issues reported.' }
 };
 const drafts = { suggestion: {}, issue: {} }, lists = {};
 function ago(t) {
@@ -314,14 +315,14 @@ function configsBox(g) {
   return h('div', {}, head, h('p', { class: 'dim' }, `Saves the switches, sliders and keybinds in ${g.menuName}. It does not save your game.`), save, list);
 }
 
-const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup guide')), h('ol', { class: 'steps copy' }, [
+const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup Guide')), h('ol', { class: 'steps copy' }, [
   ['Install the game', 'Liberty Hub works with games you own on Steam. Install the game there first.'],
   ['Let the hub find it', 'Your game appears under My Games on the right. If it does not, press Rescan.'],
   ['Get the menu', 'Open the game here and press Get menu. We check every download against the file we published.'],
   ['Follow the steps for your game', 'Each game\'s page here shows how to use its menu. Some start the game for you, and others open once you are playing.'],
   ['Keep it updated', 'After a game update, a menu can stop working until we update it. An Update button shows here when a new version is out.']
 ].map(([t, p]) => h('li', {}, h('h3', {}, t), h('p', { class: 'dim' }, p)))),
-h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, ['Back up your save files. Mods can break a save.', 'Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned depending on game.', 'If your antivirus flags a menu, leave it blocked and tell us in Report an issue.'].map((t) => h('li', {}, t))), h('p', { class: 'dim' }, `Liberty Hub version ${S.version || ''}. We are not connected to the makers of these games.`))];
+h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, ['Back up your save files. Mods can break a save.', 'Use menus solo, offline, or with friends who agree to it. Modding online can get your account banned depending on game.', 'If your antivirus flags a menu, leave it blocked and tell us in Report an Issue.'].map((t) => h('li', {}, t))), h('p', { class: 'dim' }, `Liberty Hub version ${S.version || ''}. We are not connected to the makers of these games.`))];
 
 function draw(keep) {
   const top = main.scrollTop, g = open && S.games.find((x) => x.id === open);
