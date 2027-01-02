@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell, net, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, net, Menu, safeStorage } = require('electron');
+const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
@@ -109,6 +110,58 @@ handle('link', async (which) => {
 });
 handle('entries', (kind) => core.listEntries(hub, kind, fetchFn));
 handle('post', (entry) => core.postEntry(hub, entry, fetchFn));
+
+// Announcements. The sign-in is kept on this PC, encrypted by Windows, and never reaches the window's code.
+let login = null, poster = null, renewing = null;
+const loginFile = () => path.join(app.getPath('userData'), 'team.bin');
+async function keepLogin(s) {
+  login = s;
+  if (!s) return fs.rm(loginFile(), { force: true });
+  if (safeStorage.isEncryptionAvailable()) await fs.writeFile(loginFile(), safeStorage.encryptString(s.refresh));
+}
+async function token() {
+  if (!login) { try { login = { refresh: safeStorage.decryptString(await fs.readFile(loginFile())), until: 0 }; } catch { return ''; } }
+  if (Date.now() < login.until) return login.token;
+  renewing ||= core.renew(hub, login.refresh, fetchFn).then(keepLogin).finally(() => { renewing = null; });
+  try { await renewing; } catch (e) {
+    if (e.status >= 400 && e.status < 500 && e.status !== 429) { await keepLogin(null); poster = null; return ''; }
+    throw e;
+  }
+  return login.token;
+}
+async function whoami() {
+  const t = await token();
+  return poster = t ? await core.rpc(hub, 'my_poster', {}, fetchFn, t) : null;
+}
+async function asPoster(name, body) {
+  const t = await token();
+  if (!t) throw new Error('Sign in again to do that.');
+  return core.rpc(hub, name, body, fetchFn, t);
+}
+let device;
+async function deviceId() {
+  const f = path.join(app.getPath('userData'), 'device-id');
+  if (!device) try { device = (await fs.readFile(f, 'utf8')).trim(); } catch {}
+  if (!/^[0-9a-f-]{36}$/.test(device || '')) await fs.writeFile(f, device = crypto.randomUUID());
+  return device;
+}
+handle('news', () => core.listAnnouncements(hub, fetchFn));
+handle('newsLatest', () => core.latestAnnouncement(hub, fetchFn));
+handle('heart', async (id, on) => core.rpc(hub, 'heart_announcement', { p_id: Number(id), p_device: await deviceId(), p_on: on === true }, fetchFn));
+handle('me', whoami);
+handle('signIn', async (email, password) => {
+  await keepLogin(await core.signIn(hub, email, password, fetchFn));
+  const me = await whoami();
+  if (!me) { await keepLogin(null); throw new Error('That account is not on the list of people who can post.'); }
+  return me;
+});
+handle('signOut', async () => { poster = null; await keepLogin(null); });
+handle('announce', (title, body) => {
+  const t = String(title || '').trim();
+  if (t.length < 3) throw new Error('Write a title of at least 3 characters.');
+  return asPoster('post_announcement', { p_title: t.slice(0, 100), p_body: String(body || '').slice(0, 2000) });
+});
+handle('unannounce', (id) => asPoster('delete_announcement', { p_id: Number(id) }));
 
 function createWindow() {
   win = new BrowserWindow({

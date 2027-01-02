@@ -135,6 +135,68 @@ function communityView(kind) {
   h('div', { class: 'wide row' }, h('button', { class: 'main', id: 'send' }, k.send)));
   return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, k.title), h('p', { class: 'dim' }, k.intro))), form, h('div', { id: 'list' })];
 }
+// Announcements
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch {} return null; };
+const hearted = new Set(store('hearted') || []), hearting = new Set(), post = { title: '', body: '' };
+let news = null, me = null, seen = Number(store('news-seen')) || 0;
+function markSeen() { const top = news?.items[0]?.id || 0; if (top > seen) store('news-seen', seen = top); $('#dot').hidden = true; }
+function heartButton(n) {
+  const b = h('button', { class: 'heart' });
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.300C5.500 15.400 3 12.300 3 8.800 3 6.100 5.100 4 7.700 4c1.800 0 3.400 1 4.300 2.600C12.900 5 14.500 4 16.300 4 18.900 4 21 6.100 21 8.800c0 3.500-2.500 6.600-9 11.500z"/></svg>';
+  const num = h('span'); b.append(num);
+  const show = () => { num.textContent = n.hearts; b.setAttribute('aria-pressed', hearted.has(n.id)); b.setAttribute('aria-label', `Heart ${n.title}, ${n.hearts} so far`); };
+  b.addEventListener('click', async () => {
+    if (hearting.has(n.id)) return;
+    const on = !hearted.has(n.id), was = n.hearts, flip = (v) => { v ? hearted.add(n.id) : hearted.delete(n.id); store('hearted', [...hearted]); };
+    hearting.add(n.id); flip(on); n.hearts = Math.max(0, was + (on ? 1 : -1)); show();
+    const r = await hub.heart(n.id, on);
+    hearting.delete(n.id);
+    if (r.error) { flip(!on); n.hearts = was; toast(r.error); } else n.hearts = r.v;
+    show();
+  });
+  show(); return b;
+}
+function drawNews() {
+  const box = $('#news'); if (!box) return;
+  if (!news) return box.replaceChildren(h('div', { class: 'empty' }, 'Loading'));
+  const mine = (n) => me && (me.owner || n.author === me.name);
+  box.replaceChildren(...(news.error && !news.items.length ? [h('div', { class: 'empty' }, news.error)] : !news.connected ? [h('div', { class: 'empty' }, 'Announcements are not switched on yet.')]
+    : news.items.length ? news.items.map((n) => h('article', { class: 'note2' }, h('h2', {}, n.title), n.body ? h('p', { class: 'text' }, n.body) : h('p', { class: 'text' }),
+      h('div', { class: 'foot' }, h('span', { class: 'dim' }, `${n.author}, ${ago(n.created_at)}`), mine(n) && h('button', { class: 'small', onclick: async () => { if (!await ask(`Delete "${n.title}" for everyone? This can't be undone.`)) return; const r = await hub.unannounce(n.id); toast(r.error || 'Announcement deleted.'); pollNews(); } }, 'Delete'), heartButton(n))))
+    : [h('div', { class: 'empty' }, 'No announcements yet.')]));
+}
+async function pollNews() {
+  const r = await hub.news(), old = news;
+  if (hearting.size || (r.error && old?.connected)) return;
+  news = r.error ? { connected: true, items: [], error: r.error } : r.v;
+  if (view === 'news') { if (JSON.stringify(old) !== JSON.stringify(news)) drawNews(); markSeen(); }
+}
+async function checkNews() {
+  if (view === 'news') return pollNews();
+  const r = await hub.newsLatest();
+  if (!r.error && r.v > seen && view !== 'news') { if ($('#dot').hidden) toast('There is a new announcement.'); $('#dot').hidden = false; }
+}
+function newsView() {
+  const keep = (n) => (e) => { post[n] = e.target.value; }, field = (tag, n, p) => { const e = h(tag, { class: 'field', oninput: keep(n), ...p }); e.value = post[n]; return e; };
+  const form = me && h('form', { onsubmit: async (e) => {
+    e.preventDefault(); const b = $('#announce'); b.disabled = true;
+    const r = await hub.announce(post.title, post.body); b.disabled = false;
+    if (r.error) return toast(r.error);
+    post.title = post.body = ''; toast('Announcement sent.'); if (view === 'news') draw(); pollNews();
+  } }, h('label', { class: 'wide' }, 'Title', field('input', 'title', { maxlength: 100, minlength: 3, required: true })), h('label', { class: 'wide' }, 'Message (optional)', field('textarea', 'body', { maxlength: 2000, rows: 4 })),
+    h('div', { class: 'wide row' }, h('button', { class: 'main', id: 'announce' }, 'Send to everyone'), h('span', { class: 'dim' }, `Posting as ${me.name}`)));
+  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Announcements'), h('p', { class: 'dim' }, 'News from the Liberty team.'))), form, h('div', { id: 'news' }),
+    me ? h('button', { class: 'small team', onclick: async () => { await hub.signOut(); me = null; draw(); } }, 'Sign out') : h('button', { class: 'small team', onclick: () => { $('#loginmsg').textContent = ''; $('#login').showModal(); } }, 'Team sign in')];
+}
+$('#nologin').addEventListener('click', () => $('#login').close());
+$('#login').addEventListener('close', () => { $('#password').value = ''; });
+$('#login form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const b = $('#dologin'); b.disabled = true; $('#loginmsg').textContent = '';
+  const r = await hub.signIn($('#email').value, $('#password').value); b.disabled = false; $('#password').value = '';
+  if (r.error) { $('#loginmsg').textContent = r.error; return; }
+  me = r.v; $('#login').close(); if (view === 'news') draw();
+});
+
 const guideView = () => [h('div', { class: 'head' }, h('h1', {}, 'Setup guide')), h('ol', { class: 'steps copy' }, [
   ['Install the game', 'Liberty Hub works with games you own on Steam. Install the game there first.'],
   ['Let the hub find it', 'Your game appears under My Games on the right. If it does not, press Rescan.'],
@@ -147,18 +209,22 @@ h('div', { class: 'stack copy' }, h('h2', {}, 'Before you start'), h('ul', {}, [
 function draw(keep) {
   const top = main.scrollTop, g = open && S.games.find((x) => x.id === open);
   document.querySelectorAll('nav [data-v]').forEach((b) => b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  main.replaceChildren(...(view === 'games' ? (g ? gameView(g) : gamesView()) : view === 'guide' ? guideView() : communityView(view)).filter(Boolean));
+  main.replaceChildren(...(view === 'games' ? (g ? gameView(g) : gamesView()) : view === 'guide' ? guideView() : view === 'news' ? newsView() : communityView(view)).filter(Boolean));
   if (keep) main.scrollTop = top;
   if (KIND[view]) { drawList(view); poll(view); }
+  if (view === 'news') { drawNews(); pollNews(); }
 }
 document.querySelectorAll('nav [data-v]').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
 $('#discord').addEventListener('click', () => act('link', 'discord'));
 $('#rescan').addEventListener('click', async (e) => { const b = e.target; b.disabled = true; await sync(true); b.disabled = false; toast('Game list is up to date.'); });
 q.addEventListener('input', () => { view = 'games'; open = ''; draw(); });
 hub.onProgress((id, p) => { const g = S.games.find((x) => x.id === id); if (!g) return; g.progress = p; if (open === id) { const b = $('.bar i'); if (b) { b.style.width = p + '%'; $('#pct').textContent = p + '%'; } } });
+setInterval(() => { if (view === 'news' && !document.hidden) pollNews(); }, 5000);
+setInterval(() => { if (view !== 'news' && !document.hidden) checkNews(); }, 30000);
 setInterval(() => { if (KIND[view] && !document.hidden) poll(view); }, 5000);
 setInterval(() => { if (!document.hidden) sync(true); }, 600000);
 // The glow rests while another window, such as a game, is in front.
 addEventListener('blur', () => document.body.classList.add('away'));
 addEventListener('focus', () => document.body.classList.remove('away'));
-draw(); sync(true);
+draw();
+sync(true).then(async () => { checkNews(); const r = await hub.me(); if (r.v) { me = r.v; if (view === 'news') draw(true); } });

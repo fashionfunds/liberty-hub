@@ -90,3 +90,36 @@ test('database rules, against an in-memory Postgres', async () => {
   await db.exec('reset role; update entries set hidden=true where id=1; set role anon');
   A.equal((await db.query('select * from entries')).rows.length, 5);
 });
+
+test('announcements: only chosen people can post, everyone can heart once', async () => {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = new PGlite(), sql = fs.readFileSync(path.join(__dirname, '../backend/announcements.sql'), 'utf8');
+  const [owner, friend, stranger] = [1, 2, 3].map((n) => `00000000-0000-0000-0000-00000000000${n}`);
+  await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to anon, authenticated;
+    create table auth.users (id uuid primary key, email text); insert into auth.users values ('${owner}','me@x.y'),('${friend}','pal@x.y'),('${stranger}','who@x.y');
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;`);
+  await db.exec(sql); await db.exec(sql);
+  const one = async (q, p) => Object.values((await db.query(q, p)).rows[0])[0];
+  A.match(await one("select private.add_poster('ME@x.y','Liberty',true)"), /can now post/);
+  A.match(await one("select private.add_poster('pal@x.y','Pal')"), /can now post/);
+  A.match(await one("select private.add_poster('no@x.y','No')"), /No account/);
+  const as = (role, uid = '') => db.exec(`reset role; set test.uid = '${uid}'; set role ${role}`);
+  const send = () => one("select post_announcement('Hello all','Body')");
+  await as('anon'); await A.rejects(send(), /denied/);
+  await as('authenticated', stranger); await A.rejects(send(), /not_allowed/); A.equal(await one('select my_poster()'), null);
+  await A.rejects(db.query("select private.add_poster('who@x.y','Me',true)"), /denied/);
+  await as('authenticated', owner); const a = await send();
+  await as('authenticated', friend); const b = await send();
+  await A.rejects(db.query('select delete_announcement($1)', [a]), /not_allowed/);
+  await as('anon');
+  const heart = (d, on, id = a) => one('select heart_announcement($1,$2,$3)', [id, d, on]);
+  A.equal(await heart(owner, true), 1); A.equal(await heart(owner, true), 1); A.equal(await heart(friend, true), 2); A.equal(await heart(owner, false), 1);
+  await A.rejects(heart(owner, true, 999), /gone/);
+  A.equal((await db.query('select id,title,body,author,hearts,created_at from announcements order by id')).rows[0].hearts, 1);
+  await A.rejects(db.query('select author_id from announcements'), /denied/);
+  await A.rejects(db.query('update announcements set hearts=999'), /denied/);
+  await A.rejects(db.query('delete from announcements'), /denied/);
+  await A.rejects((async () => { for (let i = 0; i < 70; i++) await heart(owner, i % 2 === 0); })(), /rate_limited/);
+  await as('authenticated', owner); await db.query('select delete_announcement($1)', [b]); A.equal((await db.query('select id from announcements')).rows.length, 1);
+  await db.exec('reset role'); await db.query("select private.remove_poster('pal@x.y')"); await as('authenticated', friend); await A.rejects(send(), /not_allowed/);
+});

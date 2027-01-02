@@ -176,4 +176,40 @@ async function postEntry(hub, e, fetchFn) {
   }
 }
 
-module.exports = { cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };
+// Announcements. Reading and hearts need no account. Posting needs a signed-in person on the database's list.
+const ready = (hub) => !!(hub.supabaseUrl && hub.supabaseKey);
+async function callApi(hub, route, fetchFn, { body, token } = {}) {
+  if (!ready(hub)) throw new Error('This is not switched on yet.');
+  const headers = { ...authHeaders(hub.supabaseKey), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const r = await fetchFn(hub.supabaseUrl + route, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+  const raw = await r.text();
+  let data = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch {}
+  if (r.ok) return data;
+  const err = new Error(raw.includes('rate_limited') || r.status === 429 ? 'That was a lot at once. Try again a bit later.'
+    : raw.includes('not_allowed') ? 'This account is not allowed to do that.' : raw.includes('"gone"') ? 'That announcement was deleted.' : 'That did not work. Check your connection and try again.');
+  err.status = r.status;
+  throw err;
+}
+async function listAnnouncements(hub, fetchFn) {
+  if (!ready(hub)) return { connected: false, items: [] };
+  try { return { connected: true, items: await callApi(hub, '/rest/v1/announcements?select=id,title,body,author,hearts,created_at&order=id.desc&limit=50', fetchFn) }; }
+  catch (e) { if (e.status === 404) return { connected: false, items: [] }; throw e; }
+}
+async function latestAnnouncement(hub, fetchFn) {
+  if (!ready(hub)) return 0;
+  const r = await callApi(hub, '/rest/v1/announcements?select=id&order=id.desc&limit=1', fetchFn);
+  return r?.[0]?.id || 0;
+}
+const session = (d) => {
+  if (!d?.access_token || !d.refresh_token) throw new Error('Sign-in did not work. Try again.');
+  return { token: d.access_token, refresh: d.refresh_token, until: Date.now() + (Number(d.expires_in) || 3600) * 1000 - 60000 };
+};
+async function signIn(hub, email, password, fetchFn) {
+  try { return session(await callApi(hub, '/auth/v1/token?grant_type=password', fetchFn, { body: { email: text(email, 200).trim(), password: text(password, 200) } })); }
+  catch (e) { if (e.status === 400) throw new Error('That email and password do not match.'); throw e; }
+}
+const renew = async (hub, refresh, fetchFn) => session(await callApi(hub, '/auth/v1/token?grant_type=refresh_token', fetchFn, { body: { refresh_token: refresh } }));
+const rpc = (hub, name, body, fetchFn, token) => callApi(hub, `/rest/v1/rpc/${name}`, fetchFn, { body, token });
+
+module.exports = { listAnnouncements, latestAnnouncement, signIn, renew, rpc, cleanCatalog, cleanHub, compareVersions, findInstalled, installedVersion, installMenu, verifiedMenu, removeMenu, listEntries, postEntry, httpsUrl };

@@ -5,6 +5,6 @@ const call = async (name, ...a) => {
   return r.ok;
 };
 const api = {};
-for (const n of ['state', 'refresh', 'get', 'open', 'remove', 'play', 'store', 'link', 'entries', 'post']) api[n] = (...a) => call(n, ...a).then((v) => ({ v }), (e) => ({ error: e.message }));
+for (const n of ['state', 'refresh', 'get', 'open', 'remove', 'play', 'store', 'link', 'entries', 'post', 'news', 'newsLatest', 'heart', 'me', 'signIn', 'signOut', 'announce', 'unannounce']) api[n] = (...a) => call(n, ...a).then((v) => ({ v }), (e) => ({ error: e.message }));
 api.onProgress = (fn) => ipcRenderer.on('progress', (_e, id, p) => fn(id, p));
 contextBridge.exposeInMainWorld('hub', api);
