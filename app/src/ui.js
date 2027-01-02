@@ -34,7 +34,7 @@ async function sync(full) {
   if (n !== seq) return;
   if (r.error) return toast(r.error);
   S = r.v; loaded = true;
-  drawMine(); drawAccount();
+  drawMine(); drawAccount(); drawUpdate();
   if (view === 'games' || view === 'account') draw(true);
 }
 function show(v, id = '') { view = v; open = id; if (v !== 'games') q.value = ''; draw(); main.scrollTop = 0; }
@@ -44,9 +44,12 @@ function drawMine() {
   $('#mine').replaceChildren(...(mine.length ? mine.map((g) => h('button', { class: 'mine', onclick: () => show('games', g.id) }, art(g), h('span', {}, g.name, h('small', {}, status(g)))))
     : [h('p', { class: 'dim' }, S.steam ? 'Games we offer that are installed on this PC show up here.' : 'Steam was not found on this PC. Install it, then press Rescan.')]));
 }
+const updateNote = () => S.appUpdate && h('div', { class: 'note' }, `Liberty Hub ${S.appUpdate} is out.`, h('button', { class: 'small', onclick: () => act('link', 'download') }, 'Get the update'));
+// On Announcements only this part is refreshed, so a half-written post is never interrupted.
+const drawUpdate = () => $('#update')?.replaceChildren(...[updateNote()].filter(Boolean));
 function notices() {
   return [
-    S.appUpdate && h('div', { class: 'note' }, `Liberty Hub ${S.appUpdate} is out.`, h('button', { class: 'small', onclick: () => act('link', 'download') }, 'Get the update')),
+    updateNote(),
     S.announcement && h('div', { class: 'note' }, S.announcement),
     S.offline && h('div', { class: 'note' }, 'You are offline, so this is the last saved game list.')
   ];
@@ -193,7 +196,7 @@ function newsView() {
     post.title = post.body = ''; toast('Announcement sent.'); if (view === 'news') draw(); pollNews();
   } }, h('label', { class: 'wide' }, 'Title', field('input', 'title', { maxlength: 100, minlength: 3, required: true })), h('label', { class: 'wide' }, 'Message (optional)', field('textarea', 'body', { maxlength: 2000, rows: 4 })),
     h('div', { class: 'wide row' }, h('button', { class: 'main', id: 'announce' }, 'Send to everyone'), h('span', { class: 'dim' }, `Posting as ${me.name}`)));
-  return [h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Announcements'), h('p', { class: 'dim' }, 'News from the Liberty team.'))), form, h('div', { id: 'news' }),
+  return [h('div', { id: 'update' }, updateNote()), h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Announcements'), h('p', { class: 'dim' }, 'News from the Liberty team.'))), form, h('div', { id: 'news' }),
     me && !S.accounts ? h('button', { class: 'small team', onclick: async () => { await hub.signOut(); signedIn(null); } }, 'Sign out') : !account && !S.accounts && h('button', { class: 'small team', onclick: () => { $('#loginmsg').textContent = ''; $('#login').showModal(); } }, 'Team sign in')];
 }
 $('#nologin').addEventListener('click', () => $('#login').close());
