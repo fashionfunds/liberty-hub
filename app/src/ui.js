@@ -140,6 +140,11 @@ const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStor
 const hearted = new Set(store('hearted') || []), hearting = new Set(), post = { title: '', body: '' };
 let news = null, me = null, seen = Number(store('news-seen')) || 0;
 function markSeen() { const top = news?.items[0]?.id || 0; if (top > seen) store('news-seen', seen = top); $('#dot').hidden = true; }
+function megaphone() {
+  const e = h('span', { class: 'mega' });
+  e.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h4.200v8H5a2.500 2.500 0 0 1-2.500-2.500v-3A2.500 2.500 0 0 1 5 8zM10.600 7.700l6.600-3.800a.8.8 0 0 1 1.200.7v14.800a.8.8 0 0 1-1.200.7l-6.600-3.800zM5.600 17.400h3.300l.8 3.100a.8.8 0 0 1-.8 1H7.200a.8.8 0 0 1-.8-.6z"/><path class="wave" d="M20.300 9a4.300 4.300 0 0 1 0 6"/></svg>';
+  return e;
+}
 function heartButton(n) {
   const b = h('button', { class: 'heart' });
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.300C5.500 15.400 3 12.300 3 8.800 3 6.100 5.100 4 7.700 4c1.800 0 3.400 1 4.300 2.600C12.900 5 14.500 4 16.300 4 18.900 4 21 6.100 21 8.800c0 3.500-2.500 6.600-9 11.500z"/></svg>';
@@ -161,7 +166,7 @@ function drawNews() {
   if (!news) return box.replaceChildren(h('div', { class: 'empty' }, 'Loading'));
   const mine = (n) => me && (me.owner || n.author === me.name);
   box.replaceChildren(...(news.error && !news.items.length ? [h('div', { class: 'empty' }, news.error)] : !news.connected ? [h('div', { class: 'empty' }, 'Announcements are not switched on yet.')]
-    : news.items.length ? news.items.map((n) => h('article', { class: 'note2' }, h('h2', {}, n.title), n.body ? h('p', { class: 'text' }, n.body) : h('p', { class: 'text' }),
+    : news.items.length ? news.items.map((n) => h('article', { class: 'note2' }, h('div', { class: 'top' }, megaphone(), h('h2', {}, n.title)), n.body ? h('p', { class: 'text' }, n.body) : h('p', { class: 'text' }),
       h('div', { class: 'foot' }, h('span', { class: 'dim' }, `${n.author}, ${ago(n.created_at)}`), mine(n) && h('button', { class: 'small', onclick: async () => { if (!await ask(`Delete "${n.title}" for everyone? This can't be undone.`)) return; const r = await hub.unannounce(n.id); toast(r.error || 'Announcement deleted.'); pollNews(); } }, 'Delete'), heartButton(n))))
     : [h('div', { class: 'empty' }, 'No announcements yet.')]));
 }
