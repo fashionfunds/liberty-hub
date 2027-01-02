@@ -12,7 +12,7 @@
   async function play() {
     const box = document.createElement('div');
     box.id = 'introbox'; box.setAttribute('aria-hidden', 'true');
-    box.innerHTML = '<canvas></canvas><canvas></canvas><p><span>Welcome to Liberty <b>Hub<i></i></b></span></p><svg id="spark" viewBox="85 6 54 82"></svg>';
+    box.innerHTML = '<canvas></canvas><canvas></canvas><p><span>Welcome to <b>Liberty<i></i></b></span></p><svg id="spark" viewBox="85 6 54 82"></svg>';
     const spark = box.querySelector('svg'), slot = box.querySelector('i'), words = box.querySelector('p');
     spark.innerHTML = flame.innerHTML;
     document.body.append(box);
